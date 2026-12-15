@@ -420,3 +420,18 @@ M4'te kaybolmuyor, büyüyor. Yumuşatma eski güçleri düzelttiği hâlde bu e
 
 **Sonuç:** sitenin M4'e geçmesi bugünkü hâliyle tahmin başarısını artırmaz. Site Glicko'da kalır. Sıradaki adım (Aşama 2, §7): H2 ve
 H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
+
+### E3.4 · H1a ve H2'nin M4 üzerinde çalıştırılması (protokol v0.11, §7.1)
+
+- **Tarih / veri:** 2026-12-15 · `db-2026-11-04-1837` (sağlama toplamı doğrulandı) · ön kayıt commit'i `5f122b7`.
+- **Makine:** masaüstü PC (Ryzen 7 7800X3D, 8 çekirdek / 16 iş parçacığı, Windows), Tailscale + SSH ile. Kod `git pull` ile
+  `5f122b7`'den, ayrı bir Python 3.12.15 ile. Tek çekirdek hızı Mac ile aynı (sentetik deneme 8,7 / 8,8 sn).
+- **H1a ızgarası** (`grid M4H1a`, 9 ayar, 9 işçi) başlatıldı.
+- **H2'nin paralel çalıştırılması (sıradan sapma, sonuçlar görülmeden yazıldı):** PC'nin boş iş parçacıklarını kullanmak için H2 ızgarası
+  §7.1'deki `M4base` temeliyle H1a ile **aynı anda** çalıştırılıyor. Kural:
+  1. H2'nin sonuçlarına (seçim, rapor, log loss) H1a kararı bu dosyaya yazılmadan bakılmaz; yalnızca ilerleme (biten ayar sayısı) izlenir.
+  2. H1a reddedilirse bu çalıştırma, ön kayıttaki H2 sınamasının kendisidir.
+  3. H1a kabul edilirse bu çalıştırma kullanılmaz; H2, §7.1'e göre H1a'nın tam dizide seçilen s değerleriyle yeniden çalıştırılır.
+     Paralel sonuç yalnızca "H1a'sız H2" olarak, karar için değil, bilgi olarak raporlanır.
+- **Yöntem notu (yapılmayan hızlandırma):** PyPy 3.11.17 sentetik denemede 6,8 kat hızlıydı, ama H1a'lı M4'te JIT açıkken CPython'dan farklı ve
+  çalıştırma sırasına bağlı sonuçlar verdi (JIT kapalıyken aynı). Kullanılmadı.

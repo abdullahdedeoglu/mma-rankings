@@ -345,7 +345,8 @@ def run_ttt(st: Stream, sigma0: float, gamma: float, p_draw: float, beta: float 
 
 RUNNERS = {"M0": run_elo, "M1": run_glicko1, "M2": run_glicko2, "M3": run_trueskill, "M4": run_ttt,
            # hypotheses on M4 (PROTOCOL v0.11): base fixed, only the hypothesis parameters vary
-           "M4base": run_ttt, "M4H1a": run_ttt, "M4H2": run_ttt}
+           "M4base": run_ttt, "M4H1a": run_ttt, "M4H2": run_ttt,
+           "M4s": run_ttt, "M4sH2": run_ttt}
 
 
 def run(model: str, st: Stream, params: dict, unc: array | None = None) -> array:

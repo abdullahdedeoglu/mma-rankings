@@ -41,6 +41,11 @@ AXES: dict[str, dict[str, list]] = {
     # H2 is added to the model accepted after H1a: if H1a is accepted, its full-sequence s values are added
     # here before the run (see PROTOCOL §7.1); promo_offset in beta units (site: 100 points ~ 0.5 beta).
     "M4H2": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005], "promo_k": [3, 10, 30], "promo_offset": [0, 0.25, 0.5]},
+    # H1a was accepted (E3.4): base for H2 becomes M4 + H1a at its full-sequence choice, and H2 is rerun on it.
+    # The M4H2 run above (on M4base) is kept as information only.
+    "M4s": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005], "s_ud": [1.0], "s_sm": [0.7]},
+    "M4sH2": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005], "s_ud": [1.0], "s_sm": [0.7],
+              "promo_k": [3, 10, 30], "promo_offset": [0, 0.25, 0.5]},
 }
 # Extensions made by the grid-edge rule (§6.1 item 5), one list per round; logged in EXPERIMENTS.md.
 EXTENSIONS: list[dict[str, dict[str, list]]] = [
@@ -65,7 +70,7 @@ def axes(model: str) -> dict[str, list]:
 
 
 GRIDS: dict[str, list[dict]] = {m: _product(**axes(m)) for m in AXES}
-PARAM_COUNT = {"M0": 1, "M1": 3, "M2": 3, "M3": 3, "M4": 3, "M4base": 3, "M4H1a": 5, "M4H2": 5}
+PARAM_COUNT = {"M0": 1, "M1": 3, "M2": 3, "M3": 3, "M4": 3, "M4base": 3, "M4H1a": 5, "M4H2": 5, "M4s": 5, "M4sH2": 7}
 # Natural grid edges that do not trigger the extension rule (PROTOCOL §6.1, item 5).
 NATURAL_EDGES = {("M1", "c", 0), ("M1", "min_rd", 0), ("M3", "gamma", 0), ("M4", "gamma", 0),
                  ("M4H1a", "s_ud", 1.0), ("M4H1a", "s_sm", 1.0)}  # s = 1 is "no softening"; it cannot go higher

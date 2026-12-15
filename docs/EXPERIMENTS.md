@@ -441,3 +441,22 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   s_sm = 1,0** (son aralığın adımı 0,15). 1,0 s'nin geçerli üst değeri olduğundan s_sm için doğal sınır, başka genişletme yok.
   s_ud her yılda 1,0 (doğal sınır) seçildi. Ek 3 ayar (s_ud ∈ {0,8; 0,9; 1} × s_sm = 1,0); s_ud = s_sm = 1 ayarı sade M4'tür
   ve gerçek veride M4base ile aynı çıkması bir doğrulama olarak kontrol edilecek. Karar genişletilmiş ızgarayla verilecek.
+- **H1a sonucu (genişletilmiş 12 ayarlı ızgara, 2026-12-15).** Ek 3 ayar PC'de ≈ 1 sa 47 dk. s_ud = s_sm = 1 ayarı gerçek veride
+  M4base ile aynı: 180.730 tahminin 180.728'i bit düzeyinde eşit, 2'sinde fark 1,8·10⁻¹⁵ (Windows/macOS kayan nokta).
+  Seçim artık sınırda değil. Kendi formülüyle seçilen ayarlar: s_ud her yılda 1,0; s_sm 15 yılda 0,85, 2 yılda 0,7, 1 yılda 1,0.
+  Tam dizi seçimi (iki sürümde de): **s_ud = 1,0, s_sm = 0,7.**
+
+  | | M4base | M4H1a | Fark | %95 GA (etkinlik) | %95 GA (ay) | Brier farkı | Kalibrasyon eğimi |
+  |---|---|---|---|---|---|---|---|
+  | kendi formülüyle | 0,57905 | 0,57797 | −0,00108 | [−0,00147; −0,00070] | [−0,00146; −0,00071] | −0,00044 | 0,944 → 0,949 |
+  | λ ile | 0,57874 | 0,57769 | −0,00106 | [−0,00143; −0,00067] | [−0,00142; −0,00068] | −0,00044 | 1,038 → 1,040 |
+
+  **Karar: H1a kabul** (§5: aralık sıfırı içermiyor, ortalama ≥ 0,001, kalibrasyon kötüleşmiyor). Sınırda bir kabul: ortalama eşiğin
+  hemen üstünde, aralığın alt ucu eşiğin altında. İsabet oranı 0,6872 → 0,6882 (betimleyici).
+  Yorum: oybirliği kararı bitirişle aynı kanıt değerinde (s_ud = 1); yalnızca split/majority kararlar yumuşatılıyor.
+  Sitedeki Glicko'daki UD = 0,9 ağırlığının karşılığı burada desteklenmedi.
+  Yapılmayan: en kötü 50 maçın elle denetimi (M4 için de yapılmadı, bkz. açık işler).
+- **H2'nin yeniden çalıştırılması (§7.1 sırası, sonuçlar görülmeden yazıldı):** H1a kabul edildiği için yeni temel `M4s`
+  (M4 + s_ud = 1,0, s_sm = 0,7; dosyası M4H1a'nın aynı ayarından kopyalandı) ve H2 ızgarası bunun üzerine `M4sH2` olarak
+  çalıştırılır (k ∈ {3, 10, 30} × ofset ∈ {0; 0,25; 0,5}; 7 parametre). Karşılaştırma M4sH2 − M4s. H2 kararı bu sonuca göre verilir.
+  Paralel çalıştırılan `M4H2` (M4base üzerinde) yalnızca bilgi olarak, M4sH2 bittikten sonra açılır.

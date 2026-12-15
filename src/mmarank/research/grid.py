@@ -50,6 +50,8 @@ EXTENSIONS: list[dict[str, dict[str, list]]] = [
     {"M2": {"tau": [2.0]}, "M3": {"p_draw": [0.062]}},
     # round 3 (2026-11-06, E2.1): last one allowed for p_draw
     {"M3": {"p_draw": [0.078]}},
+    # round 4 (2026-12-15, E3.4): s_sm hit its upper edge 0.85; 1.0 is the last valid value
+    {"M4H1a": {"s_sm": [1.0]}},
 ]
 MAX_EXTENSIONS = 3
 
@@ -66,7 +68,7 @@ GRIDS: dict[str, list[dict]] = {m: _product(**axes(m)) for m in AXES}
 PARAM_COUNT = {"M0": 1, "M1": 3, "M2": 3, "M3": 3, "M4": 3, "M4base": 3, "M4H1a": 5, "M4H2": 5}
 # Natural grid edges that do not trigger the extension rule (PROTOCOL §6.1, item 5).
 NATURAL_EDGES = {("M1", "c", 0), ("M1", "min_rd", 0), ("M3", "gamma", 0), ("M4", "gamma", 0),
-                 ("M4H1a", "s_ud", 1.0)}  # s = 1 is "no softening"; it cannot go higher
+                 ("M4H1a", "s_ud", 1.0), ("M4H1a", "s_sm", 1.0)}  # s = 1 is "no softening"; it cannot go higher
 
 
 def config_id(params: dict) -> str:

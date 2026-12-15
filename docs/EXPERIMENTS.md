@@ -435,3 +435,9 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
      Paralel sonuç yalnızca "H1a'sız H2" olarak, karar için değil, bilgi olarak raporlanır.
 - **Yöntem notu (yapılmayan hızlandırma):** PyPy 3.11.17 sentetik denemede 6,8 kat hızlıydı, ama H1a'lı M4'te JIT açıkken CPython'dan farklı ve
   çalıştırma sırasına bağlı sonuçlar verdi (JIT kapalıyken aynı). Kullanılmadı.
+- **H1a ilk tur (2026-12-15):** 9 ayar PC'de ≈ 3 sa 39 dk'da bitti (ayar başına 13.000 sn; H2 ile aynı anda, 18 süreç / 16 iş parçacığı).
+  H2 ızgarası (9 ayar) 14:24'te bitti; sonuçları açılmadı (`build/h2_kapali/`).
+  Seçimde s_sm üst sınırda kaldı (0,85; çoğu test yılında, kendi formülüyle ve λ'lı) → §6.1 madde 5'e göre **ızgara genişletmesi:
+  s_sm = 1,0** (son aralığın adımı 0,15). 1,0 s'nin geçerli üst değeri olduğundan s_sm için doğal sınır, başka genişletme yok.
+  s_ud her yılda 1,0 (doğal sınır) seçildi. Ek 3 ayar (s_ud ∈ {0,8; 0,9; 1} × s_sm = 1,0); s_ud = s_sm = 1 ayarı sade M4'tür
+  ve gerçek veride M4base ile aynı çıkması bir doğrulama olarak kontrol edilecek. Karar genişletilmiş ızgarayla verilecek.

@@ -174,3 +174,78 @@ def test_ttt_sweeps_converge():
             changes.append(max(abs(x - y) for x, y in zip(s, prev)))
         prev = s
     assert all(c2 < c1 for c1, c2 in zip(changes, changes[1:]))
+
+
+# ---------- hypotheses on M4 (protocol v0.11)
+METHODS = ["KO_TKO", "SUB", "DEC_UNAN", "DEC_SPLIT", "DEC_MAJ", "DEC_UNSPEC"]
+
+
+def _with_extras(records, n_promos=4):
+    """Synthetic records plus a deterministic method and promotion per bout."""
+    rng = random.Random(7)
+    return [r + (rng.choice(METHODS), f"P{rng.randrange(n_promos)}") for r in records]
+
+
+def test_soft_win_reduces_to_trueskill_and_damps_upsets():
+    for args in [(0.3, 1.2, -0.1, 0.8), (2.0, 0.5, -1.0, 0.3), (-3.0, 1.0, 2.0, 1.0)]:
+        a = models.trueskill_win(*args, 1.0, 0.02)
+        b = models.soft_win(*args, 1.0, 0.02, 1 - 1e-12)
+        assert max(abs(x - y) for x, y in zip(a, b)) < 1e-6
+    hard = models.trueskill_win(-3.0, 1.0, 2.0, 1.0, 1.0, 0.02)
+    soft = models.soft_win(-3.0, 1.0, 2.0, 1.0, 1.0, 0.02, 0.55)
+    assert soft[0] - (-3.0) < 0.1 * (hard[0] - (-3.0))  # an upset by split decision moves the rating little
+    assert soft[1] <= 1.0 and soft[3] <= 1.0  # variances never grow
+
+
+def test_m4_extras_off_is_m4():
+    records, _ = synthetic.generate(3, **SMALL)
+    plain = ttt.run_online(from_records(records), **TTT_PARAMS, refit_every_days=30)
+    extra = ttt.run_online(from_records(_with_extras(records)), **TTT_PARAMS, refit_every_days=30)
+    assert list(plain) == list(extra)
+
+
+@pytest.mark.parametrize("hyp", [{"s_ud": 0.9, "s_sm": 0.6}, {"promo_k": 3.0, "promo_offset": 0.25}])
+def test_m4_hypotheses_no_leakage(hyp):
+    records = _with_extras(synthetic.generate(3, **SMALL)[0])
+    cut = "2012-06-30"
+    full = ttt.run_online(from_records(records), **TTT_PARAMS, refit_every_days=30, **hyp)
+    part = ttt.run_online(from_records([r for r in records if r[0] <= cut]), **TTT_PARAMS, refit_every_days=30, **hyp)
+    assert len(part) > 100
+    assert list(full[: len(part)]) == list(part)
+
+
+def test_m4_hypotheses_change_predictions():
+    st = from_records(_with_extras(synthetic.generate(3, **SMALL)[0]))
+    base = ttt.run_online(st, **TTT_PARAMS, refit_every_days=30)
+    for hyp in ({"s_ud": 0.9, "s_sm": 0.6}, {"promo_k": 3.0, "promo_offset": 0.25}):
+        assert list(ttt.run_online(st, **TTT_PARAMS, refit_every_days=30, **hyp)) != list(base)
+
+
+def test_debut_prior_mean():
+    """Two established fighters in promotion X (means known), a debutant in X gets the shrunk mean minus offset."""
+    recs = []
+    for k in range(3):  # fighters 1 and 2 fight three times (1 wins all), then 3 debuts against 1
+        recs.append((f"2020-0{k + 1}-01", k + 1, k + 1, 1, 2, False, "KO_TKO", "X"))
+    recs.append(("2020-06-01", 9, 9, 3, 1, False, "KO_TKO", "X"))
+    st = from_records(recs)
+    m = ttt.TTT(st, 2.0, 0.1, 0.014, promo_k=2.0, promo_offset=0.5)
+    for d in range(3):
+        m.add_day(d)
+        m.sweep()
+    f1, f2 = m._mean_now(0), m._mean_now(1)  # dense ids 0, 1
+    m.predict_day(3)
+    assert m.debut_mu[2] == pytest.approx((f1 + f2) / (2.0 + 2) - 0.5)
+    assert m.prior(2, st.day_ord[3])[0] == pytest.approx(m.debut_mu[2])
+
+
+def test_grid_spawn_matches_fork(tmp_path, monkeypatch):
+    """The Windows code path (spawn + pickled stream) gives the same results as fork."""
+    import json
+    st = from_records(synthetic.generate(3, **SMALL)[0])
+    monkeypatch.setitem(grid.GRIDS, "M0", [{"K": 32}])
+    grid.run_grid(st, ["M0"], tmp_path / "fork", workers=1, verbose=False)
+    monkeypatch.setattr(grid.mp, "get_all_start_methods", lambda: ["spawn"])
+    grid.run_grid(st, ["M0"], tmp_path / "spawn", workers=1, verbose=False)
+    a = json.loads((tmp_path / "fork" / "M0" / "K=32.json").read_text())
+    b = json.loads((tmp_path / "spawn" / "M0" / "K=32.json").read_text())
+    assert a["per_year"] == b["per_year"]

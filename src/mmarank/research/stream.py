@@ -41,10 +41,22 @@ class Stream:
     lower_won: array  # 1 if the fighter with the lower canon id won (calibration orientation)
     fight_id: array
     meta: dict = field(default_factory=dict)
+    # per bout, optional (empty when the records carry no method/promotion): used by the M4 hypotheses
+    method: array = field(default_factory=lambda: array("b"))  # METHOD_CODES
+    promo: array = field(default_factory=lambda: array("i"))  # index into promo_names
+    promo_names: list = field(default_factory=list)
 
     @property
     def n_decisive(self) -> int:
         return len(self.year)
+
+
+# Method categories of H1a (PROTOCOL §7): finish, unanimous decision, split/majority decision,
+# unspecified decision. Technical decisions (12 bouts) count as unspecified, OTHER (36, e.g.
+# 'Could Not Continue') as a finish.
+FINISH, DEC_UNAN, DEC_SM, DEC_UNSPEC = 0, 1, 2, 3
+METHOD_CODES = {"KO_TKO": FINISH, "SUB": FINISH, "OTHER": FINISH, "DEC_UNAN": DEC_UNAN, "DEC_SPLIT": DEC_SM,
+                "DEC_MAJ": DEC_SM, "DEC_UNSPEC": DEC_UNSPEC, "DEC_TECH": DEC_UNSPEC}
 
 
 def sha256(path: Path) -> str:
@@ -56,7 +68,8 @@ def sha256(path: Path) -> str:
 
 
 def from_records(records, sex: dict | None = None, unchecked_ids: set | None = None) -> Stream:
-    """records: iterable of (date_iso, fight_id, event_id, a, b, draw) with canon fighter ids."""
+    """records: iterable of (date_iso, fight_id, event_id, a, b, draw) with canon fighter ids,
+    optionally followed by (method_class, promotion)."""
     sex = sex or {}
     unchecked_ids = unchecked_ids or set()
     recs = sorted(records, key=lambda r: (r[0], r[1]))
@@ -71,6 +84,8 @@ def from_records(records, sex: dict | None = None, unchecked_ids: set | None = N
     st = Stream(array("i"), array("i"), array("b"), array("i"), array("i"), 0,
                 array("h"), array("i"), array("i"), array("b"), array("i"), array("b"), array("b"), array("i"))
     n_prior: collections.Counter = collections.Counter()
+    extra = bool(recs) and len(recs[0]) >= 8
+    promo_idx: dict[str, int] = {}
     i = 0
     while i < len(recs):
         day = recs[i][0]
@@ -80,7 +95,11 @@ def from_records(records, sex: dict | None = None, unchecked_ids: set | None = N
         st.day_start.append(i)
         dt = Date.fromisoformat(day)
         st.day_ord.append(dt.toordinal())
-        for d, fid, eid, a, b, draw in recs[i:j]:
+        for r in recs[i:j]:
+            d, fid, eid, a, b, draw = r[:6]
+            if extra:
+                st.method.append(METHOD_CODES.get(r[6], FINISH))
+                st.promo.append(promo_idx.setdefault(r[7] or "", len(promo_idx)))
             st.a.append(idx(a))
             st.b.append(idx(b))
             st.draw.append(1 if draw else 0)
@@ -93,12 +112,14 @@ def from_records(records, sex: dict | None = None, unchecked_ids: set | None = N
                 st.unchecked.append(1 if fid in unchecked_ids else 0)
                 st.lower_won.append(1 if a < b else 0)
                 st.fight_id.append(fid)
-        for _, _, _, a, b, _ in recs[i:j]:
+        for r in recs[i:j]:
+            a, b = r[3], r[4]
             n_prior[a] += 1
             n_prior[b] += 1
         i = j
     st.day_start.append(len(recs))
     st.n_fighters = len(dense)
+    st.promo_names = list(promo_idx)
     return st
 
 
@@ -119,7 +140,8 @@ def load(tag: str = TAG, drop_unchecked: bool = False) -> Stream:
     rated = [b for b in ds.bouts if getattr(b, "rated", True)]
     if drop_unchecked:
         rated = [b for b in rated if b.fight_id not in unchecked]
-    st = from_records(((b.date, b.fight_id, b.event_id, b.a, b.b, b.draw) for b in rated), ds.sex, unchecked)
+    st = from_records(((b.date, b.fight_id, b.event_id, b.a, b.b, b.draw, b.method_class, b.promotion) for b in rated),
+                      ds.sex, unchecked)
     st.meta = {"tag": tag, "sha256": digest, "rated_bouts": len(rated), "decisive": st.n_decisive,
                "fighters": st.n_fighters, "drop_unchecked": drop_unchecked}
     return st

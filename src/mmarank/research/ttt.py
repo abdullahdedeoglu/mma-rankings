@@ -25,8 +25,25 @@ from .stream import DAYS_PER_MONTH, Stream
 
 
 class TTT:
-    def __init__(self, st: Stream, sigma0: float, gamma: float, p_draw: float, beta: float = 1.0):
+    def __init__(self, st: Stream, sigma0: float, gamma: float, p_draw: float, beta: float = 1.0,
+                 s_ud: float = 1.0, s_sm: float = 1.0, promo_k: float | None = None, promo_offset: float = 0.0,
+                 promo_window_months: float = 24.0):
+        """s_ud, s_sm: H1a soft results for unanimous (and unspecified) and split/majority decisions; 1 = off.
+        promo_k: H2 debut prior (None = off): a debutant's prior mean is the mean skill of established
+        fighters (>= 3 bouts) seen in the same promotion in the last `promo_window_months`, shrunk towards
+        0 with weight promo_k, minus promo_offset. Both are fixed from data before the debut day."""
         self.st = st
+        self.s_of = (1.0, s_ud, s_sm, s_ud)  # by stream METHOD_CODES; unspecified decision = unanimous
+        if (s_ud < 1.0 or s_sm < 1.0) and not len(st.method):
+            raise ValueError("H1a needs per-bout methods in the stream")
+        self.promo_k = promo_k
+        self.promo_offset = promo_offset
+        self.promo_window_days = promo_window_months * DAYS_PER_MONTH
+        if promo_k is not None and not len(st.promo):
+            raise ValueError("H2 needs per-bout promotions in the stream")
+        self.debut_mu: dict[int, float] = {}  # fighter -> prior mean of the first node
+        self.n_bouts = [0] * st.n_fighters
+        self.promo_recent: dict[int, dict[int, int]] = {}  # promotion -> {fighter: last day ordinal}
         self.v0 = sigma0 * sigma0
         self.g2 = gamma * gamma
         self.beta = beta
@@ -42,6 +59,7 @@ class TTT:
         self.bwd_tau: list[float] = []
         self.lik_pi: list[float] = []
         self.lik_tau: list[float] = []
+        self.n_mu0: list[float] = []  # prior mean, used by first nodes only
         self.day_nodes: list[list[int]] = []  # per added day
         self.last_node = [-1] * st.n_fighters
         # bouts added so far: node of a, node of b, and the two messages
@@ -67,7 +85,7 @@ class TTT:
     def _forward_node(self, k: int) -> None:
         p = self.n_prev[k]
         if p < 0:
-            self.fwd_pi[k], self.fwd_tau[k] = 1.0 / self.v0, 0.0
+            self.fwd_pi[k], self.fwd_tau[k] = 1.0 / self.v0, self.n_mu0[k] / self.v0
             return
         pi = self.fwd_pi[p] + self.lik_pi[p]
         tau = self.fwd_tau[p] + self.lik_tau[p]
@@ -91,8 +109,12 @@ class TTT:
         tb = self.fwd_tau[nb] + self.bwd_tau[nb] + self.lik_tau[nb] - self.mb_tau[j]
         va, vb = 1.0 / pa, 1.0 / pb
         ma, mb = ta * va, tb * vb
-        upd = models.trueskill_draw if self.st.draw[self._bout_index[j]] else models.trueskill_win
-        ma2, va2, mb2, vb2 = upd(ma, va, mb, vb, self.beta, self.eps)
+        i = self._bout_index[j]
+        if self.st.draw[i]:
+            ma2, va2, mb2, vb2 = models.trueskill_draw(ma, va, mb, vb, self.beta, self.eps)
+        else:
+            s = self.s_of[self.st.method[i]] if len(self.st.method) else 1.0
+            ma2, va2, mb2, vb2 = models.soft_win(ma, va, mb, vb, self.beta, self.eps, s)
         new_pa, new_ta = 1.0 / va2 - pa, ma2 / va2 - ta
         new_pb, new_tb = 1.0 / vb2 - pb, mb2 / vb2 - tb
         self.lik_pi[na] += new_pa - self.ma_pi[j]
@@ -111,6 +133,7 @@ class TTT:
         st = self.st
         t = st.day_ord[d]
         out = []
+        self._debuts(d)
         for i in range(st.day_start[d], st.day_start[d + 1]):
             if st.draw[i]:
                 continue
@@ -122,15 +145,41 @@ class TTT:
     def prior(self, f: int, t: int) -> tuple[float, float]:
         k = self.last_node[f]
         if k < 0:
-            return 0.0, self.v0
+            return self.debut_mu.get(f, 0.0), self.v0
         pi = self.fwd_pi[k] + self.lik_pi[k] + self.bwd_pi[k]
         tau = self.fwd_tau[k] + self.lik_tau[k] + self.bwd_tau[k]
         var = min(1.0 / pi + self.g2 * (t - self.n_t[k]) / DAYS_PER_MONTH, self.v0)
         return tau / pi, var
 
+    def _mean_now(self, f: int) -> float:
+        k = self.last_node[f]
+        return (self.fwd_tau[k] + self.lik_tau[k] + self.bwd_tau[k]) / (self.fwd_pi[k] + self.lik_pi[k] + self.bwd_pi[k])
+
+    def _debuts(self, d: int) -> None:
+        """H2: fix the prior mean of the day's debutants from the state before the day (idempotent)."""
+        if self.promo_k is None:
+            return
+        st = self.st
+        t = st.day_ord[d]
+        cache: dict[int, float] = {}
+        for i in range(st.day_start[d], st.day_start[d + 1]):
+            for f in (st.a[i], st.b[i]):
+                if self.last_node[f] >= 0 or f in self.debut_mu:
+                    continue
+                p = st.promo[i]
+                if p not in cache:
+                    recent = self.promo_recent.get(p, {})
+                    cutoff = t - self.promo_window_days
+                    for g in [g for g, last in recent.items() if last < cutoff]:
+                        del recent[g]
+                    vals = [self._mean_now(g) for g in recent if self.n_bouts[g] >= 3]
+                    cache[p] = sum(vals) / (self.promo_k + len(vals)) - self.promo_offset
+                self.debut_mu[f] = cache[p]
+
     def add_day(self, d: int) -> None:
         """Append stream day d (must be the next day) and run its forward step."""
         assert d == self.days_added
+        self._debuts(d)
         if not hasattr(self, "_bout_index"):
             self._bout_index = []
         st = self.st
@@ -151,6 +200,7 @@ class TTT:
                         self.n_next[prev] = k
                     for lst in (self.fwd_pi, self.fwd_tau, self.bwd_pi, self.bwd_tau, self.lik_pi, self.lik_tau):
                         lst.append(0.0)
+                    self.n_mu0.append(self.debut_mu.get(f, 0.0) if prev < 0 else 0.0)
                     self.last_node[f] = k
                     nodes.append(k)
             self.b_na.append(node_of[st.a[i]])
@@ -158,6 +208,10 @@ class TTT:
             for lst in (self.ma_pi, self.ma_tau, self.mb_pi, self.mb_tau):
                 lst.append(0.0)
             self._bout_index.append(i)
+            for f in (st.a[i], st.b[i]):
+                self.n_bouts[f] += 1
+                if self.promo_k is not None:
+                    self.promo_recent.setdefault(st.promo[i], {})[f] = t
         self.day_nodes.append(nodes)
         self.days_added += 1
         # backward messages of the previous nodes become stale only via the sweep; the new
@@ -198,11 +252,11 @@ def run_filter_only(st: Stream, sigma0: float, gamma: float, p_draw: float, beta
 
 
 def run_online(st: Stream, sigma0: float, gamma: float, p_draw: float, refit_every_days: int = 1,
-               beta: float = 1.0, sweeps: int = 1, until_day: int | None = None, timer=None) -> array:
+               beta: float = 1.0, sweeps: int = 1, until_day: int | None = None, timer=None, **hyp) -> array:
     """M4 as pre-registered when refit_every_days == 1: each day, predict from the current state,
     add the day, then run `sweeps` full backward+forward passes. Larger refit_every_days is the
-    approximation the pilot is meant to size (forward-only between refits)."""
-    m = TTT(st, sigma0, gamma, p_draw, beta)
+    approximation the pilot is meant to size (forward-only between refits). `hyp`: H1a/H2 options of TTT."""
+    m = TTT(st, sigma0, gamma, p_draw, beta, **hyp)
     eta = array("d")
     n_days = len(st.day_ord) if until_day is None else until_day
     last_refit = st.day_ord[0]

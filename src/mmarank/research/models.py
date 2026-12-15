@@ -250,6 +250,29 @@ def trueskill_win(mw: float, vw: float, ml: float, vl: float, beta: float, eps: 
             ml - vl / c * v, vl * (1.0 - vl / (c * c) * w))
 
 
+def soft_win(mw: float, vw: float, ml: float, vl: float, beta: float, eps: float, s: float):
+    """H1a for the TrueSkill family (PROTOCOL v0.11): the official winner was the better performer with
+    probability s, i.e. the bout factor is s * 1[d > eps] + (1 - s) * 1[d < -eps], d = perf_w - perf_l.
+    Gaussian EP moment matching; s = 1 is exactly `trueskill_win`. Where the mixture makes log Z locally
+    convex the variance is left unchanged (curvature clamped at 0) instead of growing."""
+    if s >= 1.0:
+        return trueskill_win(mw, vw, ml, vl, beta, eps)
+    c = math.sqrt(2.0 * beta * beta + vw + vl)
+    a = (mw - ml - eps) / c  # official result right
+    b = (ml - mw - eps) / c  # official result wrong
+    la = math.log(s) + _log_cdf(a)
+    lb = math.log(1.0 - s) + _log_cdf(b)
+    top = max(la, lb)
+    log_z = top + math.log(math.exp(la - top) + math.exp(lb - top))
+    # Z' and Z'' with respect to m = mw - ml, divided by Z
+    pa = s * math.exp(-0.5 * a * a - log_z) / math.sqrt(2.0 * math.pi)
+    pb = (1.0 - s) * math.exp(-0.5 * b * b - log_z) / math.sqrt(2.0 * math.pi)
+    g = (pa - pb) / c
+    h = (-a * pa - b * pb) / (c * c) - g * g
+    h = min(h, 0.0)
+    return mw + vw * g, vw + vw * vw * h, ml - vl * g, vl + vl * vl * h
+
+
 def trueskill_draw(ma: float, va: float, mb: float, vb: float, beta: float, eps: float):
     c = math.sqrt(2.0 * beta * beta + va + vb)
     t = (ma - mb) / c
@@ -312,15 +335,17 @@ def run_trueskill(st: Stream, sigma0: float, gamma: float, p_draw: float, beta: 
 # ---------------------------------------------------------------- registry
 
 def run_ttt(st: Stream, sigma0: float, gamma: float, p_draw: float, beta: float = 1.0,
-            unc: array | None = None) -> array:
+            unc: array | None = None, **hyp) -> array:
     """M4 as pre-registered: each day, predict, add the day, one backward+forward sweep (PROTOCOL §6.1)."""
     from .ttt import run_online
     if unc is not None:
         raise NotImplementedError("uncertainty bands for M4 are not implemented")
-    return run_online(st, sigma0, gamma, p_draw, refit_every_days=1, beta=beta)
+    return run_online(st, sigma0, gamma, p_draw, refit_every_days=1, beta=beta, **hyp)
 
 
-RUNNERS = {"M0": run_elo, "M1": run_glicko1, "M2": run_glicko2, "M3": run_trueskill, "M4": run_ttt}
+RUNNERS = {"M0": run_elo, "M1": run_glicko1, "M2": run_glicko2, "M3": run_trueskill, "M4": run_ttt,
+           # hypotheses on M4 (PROTOCOL v0.11): base fixed, only the hypothesis parameters vary
+           "M4base": run_ttt, "M4H1a": run_ttt, "M4H2": run_ttt}
 
 
 def run(model: str, st: Stream, params: dict, unc: array | None = None) -> array:

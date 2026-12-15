@@ -1,6 +1,6 @@
 # Araştırma Protokolü (ön kayıt)
 
-**Sürüm:** 0.10 · **Tarih:** 2026-11-06 · **Durum:** taslak, deneylerden önce yazıldı
+**Sürüm:** 0.11 · **Tarih:** 2026-11-07 · **Durum:** taslak, deneylerden önce yazıldı
 
 Bu belge, derecelendirme sisteminin matematiğini baştan kurarken **deneylere başlamadan önce**
 neyi nasıl ölçeceğimizi ve hangi kurala göre karar vereceğimizi sabitler. Amaç, sonuçları
@@ -295,6 +295,35 @@ Sınama sırası aşağıdaki gibidir. Her biri, o ana kadar kabul edilmiş en i
 H1a ve H1b birbirinin alternatifidir; ikisi de kabul ölçütünü geçerse daha az parametreli olan seçilir (§5). İkisi de birincil hedefte
 (kararlı maçlarda ikili log loss) ölçülür: zengin sonuç modeli, mevcut modelle aynı soru üzerinde karşılaştırılır.
 
+### 7.1 M4 üzerinde sınama: H1a ve H2 (v0.11)
+
+S1'de seçilen model M4'tür (EXPERIMENTS.md E3.2). Bu bölüm yazılırken bilinenler: E3.2 ve sitedeki modelin keşif amaçlı
+skorlanması (E3.3). E3.3'te iki ek Glicko üzerinde ≈ 0,004'er kazandırdı; bu bir ön bulgudur. M4 üzerinde H1a ve H2'nin hiçbir
+sonucu görülmedi.
+
+- **Temel:** M4, ayarları S1'in tam dizi seçimine sabitlenmiş hâliyle: σ₀ = 2, γ = 0,15, beraberlik olasılığı %0,5 (`M4base`).
+  Her hipotez bu temelle **eşleştirilmiş** olarak karşılaştırılır; iki kol da aynı sabit temeli kullandığı için temelin tam veriyle
+  seçilmiş olmasının avantajı ikisinde de aynıdır. İç içe seçim yalnızca hipotez parametreleri ve λ üzerinden yapılır.
+  Sınırlılık: temelin σ₀ ve γ'sı hipotezle birlikte yeniden ayarlanmaz (her ayar ≈ 1–2 saat).
+- **H1a, M4 biçimi (kesirli skorun karşılığı):** TrueSkill ailesinde sonuç kesirli bir skor olarak girilemez. Bunun yerine resmî
+  kazananın gerçekten daha iyi performans gösteren taraf olma olasılığı s kullanılır: maç faktörü
+  s·1[d > ε] + (1 − s)·1[d < −ε] (d: performans farkı). s = 1 sade M4'tür. Güncelleme Gauss beklenti yayılımıyla yapılır
+  (`models.soft_win`). Karışım log Z'yi yerel olarak dışbükey yaptığında varyans büyütülmez, aynı bırakılır.
+  - Kategoriler: bitiş (KO/TKO, SUB ve OTHER; s = 1 sabit), oybirliği kararı (s_ud), split/majority kararı (s_sm). Türü belirtilmemiş
+    ve teknik karar (bütün verideki karar maçlarının %3,9'u, 2008–2025'te %2'si) s_ud'yi kullanır; ayrı parametre için çok az.
+  - Izgara: s_ud ∈ {0,8; 0,9; 1}, s_sm ∈ {0,55; 0,7; 0,85} (9 ayar). s_ud = 1 doğal sınırdır.
+  - Tahmin, M4'te olduğu gibi gerçek güç farkından yapılır (resmî sonucun gürültüsü tahmine eklenmez); λ ölçeği bunu düzeltebilir.
+    λ'lı ve λ'sız sürüm ayrı raporlanır.
+- **H2, M4 biçimi:** ilk maçına çıkan dövüşçünün önsel ortalaması, aynı organizasyonda son 24 ayda görülmüş ve en az 3 maçı olan
+  dövüşçülerin o günkü (o güne kadarki veriyle yumuşatılmış) ortalama gücüdür; 0'a doğru k ağırlığıyla çekilir ve ofset kadar düşürülür.
+  Değer ilk maç gününden önceki durumdan hesaplanır ve sonra değişmez. Organizasyon, ilk maçın organizasyonudur.
+  - Izgara: k ∈ {3, 10, 30}, ofset (β birimi) ∈ {0; 0,25; 0,5} (9 ayar). Sitedeki ayar k = 10, ofset 100 puan (≈ 0,5 β).
+  - **Sıra:** H2, H1a'dan sonra sınanır. H1a kabul edilirse H2 ızgarasına H1a'nın tam dizide seçilen s değerleri sabit olarak eklenir
+    ve temel `M4base` yerine bu sabit H1a modeli olur (çalıştırmadan önce EXPERIMENTS.md'ye yazılır).
+- **H1b** (sıralı model) bu turda sınanmaz; H1a ile alternatif olduğu için H1a'nın sonucundan sonra ayrıca ele alınır.
+- **Kurallar:** §5 ve §6.1 (madde 5 ızgara sınırı dâhil). Parametre sayıları: M4 3, H1a +2, H2 +2, λ +1.
+- **Karşılaştırmalar:** M4H1a − M4base ve M4H2 − temel; λ'lı sürümler kendi λ'lı temeliyle.
+
 ## 8. Sıralama katmanı
 
 Bu kararlar tahmin başarısıyla seçilemez. Her biri ya veriyle desteklenir ya da açıkça **politika** olarak yazılır.
@@ -344,3 +373,4 @@ Bu kararlar tahmin başarısıyla seçilemez. Her biri ya veriyle desteklenir ya
 | 2026-11-06 | 0.9 | Aşama 2 uygulama ayrıntıları (§6.1): ortak kurallar, ayar seçimi ve λ yöntemi, üst sınırlı ızgara genişletme kuralı, model seçimi, M0–M3 ızgaraları, Glicko-2'nin sürekli zamana uyarlanması; λ yorumuna bilgili eşleştirme notu (§6) | Aşama 2 öncesi ön kayıt. Altyapı yalnızca sentetik veriyle doğrulandı (E1.1); henüz hiçbir model gerçek veride çalıştırılmadı. |
 | 2026-11-06 | 0.9.1 | Kurala göre yapılan ızgara genişletmeleri: M1 başlangıç RD 550; M2 τ 1,6 ve 2,0, başlangıç RD 550; M3 beraberlik olasılığı %4,6, %6,2 ve %7,8 (E2.1). Eşit parametre sayısında mevcut modelin korunması (§6.1, madde 8) | Genişletmeler önceden kayıtlı kuralın (§6.1, madde 5) uygulanması. Eşitlik kuralı ise **sonuçlar görüldükten sonra** eklendi: M1, M2 ve M3 ayrılmadı ve protokolde eşitlik durumu yazılı değildi (E2.2). |
 | 2026-11-06 | 0.10 | M4'ün uygulaması, ızgarası ve karşılaştırmaları (§6.1) | M4 fizibilite pilotu (EXPERIMENTS.md E3.1): protokoldeki günlük tanım uygulanabilir. M4 henüz gerçek veride skorlanmadı; M0–M3 sonuçları biliniyor (E2). Izgara, o sonuçlardan önce M3 için sabitlenmiş ızgaradır. |
+| 2026-11-07 | 0.11 | H1a ve H2'nin M4 üzerinde sınanması (§7.1): sabit temel, H1a için "resmî sonuç doğru olasılığı" biçimi, H2 için TTT'de ilk maç önseli, ızgaralar | S1 sonucu (E3.2) ve sitedeki modelin keşif amaçlı skorlanması (E3.3) görüldükten sonra, M4 üzerinde hiçbir hipotez sonucu görülmeden. |

@@ -34,6 +34,13 @@ AXES: dict[str, dict[str, list]] = {
     "M3": {"sigma0": [0.5, 1, 1.5, 2, 3, 4], "gamma": [0, 0.05, 0.1, 0.15, 0.2, 0.3], "p_draw": [0.005, 0.014, 0.03]},
     # M4 (protocol v0.10): the same pre-registered axes as M3, without M3's result-driven extensions.
     "M4": {"sigma0": [0.5, 1, 1.5, 2, 3, 4], "gamma": [0, 0.05, 0.1, 0.15, 0.2, 0.3], "p_draw": [0.005, 0.014, 0.03]},
+    # Hypotheses on M4 (protocol v0.11). Base fixed at the S1 full-sequence choice (E3.2); one config for the
+    # paired baseline, and only the hypothesis parameters vary.
+    "M4base": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005]},
+    "M4H1a": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005], "s_ud": [0.8, 0.9, 1.0], "s_sm": [0.55, 0.7, 0.85]},
+    # H2 is added to the model accepted after H1a: if H1a is accepted, its full-sequence s values are added
+    # here before the run (see PROTOCOL §7.1); promo_offset in beta units (site: 100 points ~ 0.5 beta).
+    "M4H2": {"sigma0": [2], "gamma": [0.15], "p_draw": [0.005], "promo_k": [3, 10, 30], "promo_offset": [0, 0.25, 0.5]},
 }
 # Extensions made by the grid-edge rule (§6.1 item 5), one list per round; logged in EXPERIMENTS.md.
 EXTENSIONS: list[dict[str, dict[str, list]]] = [
@@ -56,9 +63,10 @@ def axes(model: str) -> dict[str, list]:
 
 
 GRIDS: dict[str, list[dict]] = {m: _product(**axes(m)) for m in AXES}
-PARAM_COUNT = {"M0": 1, "M1": 3, "M2": 3, "M3": 3, "M4": 3}
+PARAM_COUNT = {"M0": 1, "M1": 3, "M2": 3, "M3": 3, "M4": 3, "M4base": 3, "M4H1a": 5, "M4H2": 5}
 # Natural grid edges that do not trigger the extension rule (PROTOCOL §6.1, item 5).
-NATURAL_EDGES = {("M1", "c", 0), ("M1", "min_rd", 0), ("M3", "gamma", 0), ("M4", "gamma", 0)}
+NATURAL_EDGES = {("M1", "c", 0), ("M1", "min_rd", 0), ("M3", "gamma", 0), ("M4", "gamma", 0),
+                 ("M4H1a", "s_ud", 1.0)}  # s = 1 is "no softening"; it cannot go higher
 
 
 def config_id(params: dict) -> str:
@@ -90,6 +98,12 @@ def _work(job):
     return model, cid, summary["seconds"]
 
 
+def _init_worker(st: Stream) -> None:
+    global _ST, _MASK
+    _ST = st
+    _MASK = evaluate.primary_mask(st)
+
+
 def run_grid(st: Stream, model_names, out: Path, workers: int | None = None, verbose: bool = True) -> None:
     global _ST, _MASK
     _ST = st
@@ -106,8 +120,11 @@ def run_grid(st: Stream, model_names, out: Path, workers: int | None = None, ver
     if not jobs:
         return
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
-    ctx = mp.get_context("fork")  # workers inherit the stream; no reload per process
-    with ctx.Pool(workers) as pool:
+    if "fork" in mp.get_all_start_methods():
+        ctx, init, initargs = mp.get_context("fork"), None, ()  # workers inherit the stream
+    else:  # Windows: each worker gets a pickled copy of the stream once
+        ctx, init, initargs = mp.get_context("spawn"), _init_worker, (st,)
+    with ctx.Pool(workers, initializer=init, initargs=initargs) as pool:
         for k, (m, cid, sec) in enumerate(pool.imap_unordered(_work, jobs), 1):
             if verbose:
                 print(f"[{k}/{len(jobs)}] {m} {cid} {sec}s", flush=True)

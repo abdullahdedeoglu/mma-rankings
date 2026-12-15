@@ -79,6 +79,9 @@ COMPARISONS = [  # (a, b): a - b, negative means a is better
     ("M3/lambda", "M1/own"),
     # M4 (protocol v0.10): decision, contribution of smoothing, lambda
     ("M4/own", "M1/own"), ("M4/own", "M3/own"), ("M4/lambda", "M4/own"),
+    # hypotheses on M4 (protocol v0.11): paired against the fixed base, with and without lambda
+    ("M4H1a/own", "M4base/own"), ("M4H1a/lambda", "M4base/lambda"),
+    ("M4H2/own", "M4base/own"), ("M4H2/lambda", "M4base/lambda"),
 ]
 
 

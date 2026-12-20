@@ -463,3 +463,7 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
 - **H2 (M4sH2) ilk tur (2026-12-20):** 9 ayar PC'de bitti, hata yok. Seçimde ofset her test yılında ve tam dizide üst sınırda kaldı
   (k = 10, ofset = 0,5 β; kendi formülüyle ve λ'lı) → §6.1 madde 5'e göre **ızgara genişletmesi: ofset = 0,75 β** (son aralığın adımı 0,25),
   k ∈ {3, 10, 30} ile 3 ayar. k sınırda değil. Karar genişletilmiş ızgarayla verilecek; bu satır yazılırken rapor (güven aralığı) çalıştırılmadı.
+- **H2 genişletme 1 sonucu (2026-12-20):** ofset 0,75 ile 3 ayar PC'de ≈ 1 sa 45 dk. Kendi formülüyle seçimde ofset 0,75 18 yılın 18'inde
+  (k = 10: 17 yıl, k = 3: 1 yıl); λ'lı seçimde de 18'de 18. Tam dizi seçimi ise hâlâ k = 10, ofset = 0,5. → **ikinci genişletme: ofset = 1,0 β**
+  (k ∈ {3, 10, 30}, 3 ayar). k = 3 alt sınırda kaldı: bir sonraki değer (−4) geçersiz, genişletilmez, "sınırda kaldı" olarak raporlanır.
+  Bu satır yazılırken rapor (güven aralığı) çalıştırılmadı.

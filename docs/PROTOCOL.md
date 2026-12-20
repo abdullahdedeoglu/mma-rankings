@@ -376,3 +376,4 @@ Bu kararlar tahmin başarısıyla seçilemez. Her biri ya veriyle desteklenir ya
 | 2026-11-07 | 0.11 | H1a ve H2'nin M4 üzerinde sınanması (§7.1): sabit temel, H1a için "resmî sonuç doğru olasılığı" biçimi, H2 için TTT'de ilk maç önseli, ızgaralar | S1 sonucu (E3.2) ve sitedeki modelin keşif amaçlı skorlanması (E3.3) görüldükten sonra, M4 üzerinde hiçbir hipotez sonucu görülmeden. |
 | 2026-12-15 | 0.11.1 | Kurala göre ızgara genişletmesi: H1a s_sm = 1,0 (E3.4); s_sm = 1 doğal üst sınır olarak eklendi | Önceden kayıtlı kuralın (§6.1, madde 5) uygulanması. H1a kararı verilmeden önce. |
 | 2026-12-15 | 0.11.2 | H1a kabul edildi (E3.4); §7.1 sırasına göre H2 temeli M4 + H1a (s_ud = 1,0, s_sm = 0,7), ızgara `M4sH2` | Önceden kayıtlı sıranın uygulanması; H2 sonuçları görülmeden. |
+| 2026-12-20 | 0.11.3 | Kurala göre ızgara genişletmesi: H2 (M4sH2) ofset = 0,75 β (E3.4) | Önceden kayıtlı kuralın (§6.1, madde 5) uygulanması. H2 kararı verilmeden önce. |

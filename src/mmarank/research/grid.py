@@ -57,6 +57,8 @@ EXTENSIONS: list[dict[str, dict[str, list]]] = [
     {"M3": {"p_draw": [0.078]}},
     # round 4 (2026-12-15, E3.4): s_sm hit its upper edge 0.85; 1.0 is the last valid value
     {"M4H1a": {"s_sm": [1.0]}},
+    # round 5 (2026-12-20, E3.4): H2 offset hit its upper edge 0.5 in every test year
+    {"M4sH2": {"promo_offset": [0.75]}},
 ]
 MAX_EXTENSIONS = 3
 

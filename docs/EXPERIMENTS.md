@@ -460,3 +460,6 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   (M4 + s_ud = 1,0, s_sm = 0,7; dosyası M4H1a'nın aynı ayarından kopyalandı) ve H2 ızgarası bunun üzerine `M4sH2` olarak
   çalıştırılır (k ∈ {3, 10, 30} × ofset ∈ {0; 0,25; 0,5}; 7 parametre). Karşılaştırma M4sH2 − M4s. H2 kararı bu sonuca göre verilir.
   Paralel çalıştırılan `M4H2` (M4base üzerinde) yalnızca bilgi olarak, M4sH2 bittikten sonra açılır.
+- **H2 (M4sH2) ilk tur (2026-12-20):** 9 ayar PC'de bitti, hata yok. Seçimde ofset her test yılında ve tam dizide üst sınırda kaldı
+  (k = 10, ofset = 0,5 β; kendi formülüyle ve λ'lı) → §6.1 madde 5'e göre **ızgara genişletmesi: ofset = 0,75 β** (son aralığın adımı 0,25),
+  k ∈ {3, 10, 30} ile 3 ayar. k sınırda değil. Karar genişletilmiş ızgarayla verilecek; bu satır yazılırken rapor (güven aralığı) çalıştırılmadı.

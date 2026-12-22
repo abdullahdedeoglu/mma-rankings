@@ -47,9 +47,9 @@ def test_fighter_pages_history_and_fights():
         snapshots = {"2020-01": [{"id": 1, "mu": 1600.4, "rd": 80.2, "score": 1440.0}],
                      "2020-02": [{"id": 1, "mu": 1610.0, "rd": 82.0, "score": 1446.0}, {"id": 9, "mu": 1, "rd": 1, "score": 1}]}
     log = {1: [["2020-01-15", 5, 2, "W", "KO_TKO", 12.34, "UFC"]]}
-    pages = fighter_pages(Res(), {1: "A", 2: "B"}, {1: "br"}, log, {1})
+    pages = fighter_pages(Res(), {1: "A", 2: "B"}, {1: "br"}, log, {1}, {1: [{"ym": "2020-02", "era": 1.234}]})
     assert set(pages) == {1}
-    assert pages[1]["hist"] == [["2020-01", 1600, 80, 1440], ["2020-02", 1610, 82, 1446]]
+    assert pages[1]["hist"] == [["2020-01", 1600, 80, 1440, None], ["2020-02", 1610, 82, 1446, 1.23]]
     assert pages[1]["fights"] == [["2020-01-15", 2, "B", "W", "KO_TKO", 12.3, "UFC"]]
     assert pages[1]["nat"] == "br"
 

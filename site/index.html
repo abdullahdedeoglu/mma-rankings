@@ -17,6 +17,7 @@
         <a href="#" id="nav-list">Sıralamalar</a>
         <a href="#goat" id="nav-goat">GOAT</a>
         <a href="#rekorlar" id="nav-records">Rekorlar</a>
+        <a href="#prime" id="nav-prime">Prime</a>
         <a href="#yontem">Yöntem</a>
       </nav>
       <div class="search" role="search">
@@ -107,6 +108,35 @@
           <div><dt>Sürprizler</dt><dd>Kazanma şansı, modelin yalnızca maçtan önceki sonuçlara bakarak verdiği olasılıktır. Yenilen, bir önceki ayın sonunda ilk 15'te olmalı. İki tarafın da en az 3 maçı olmalı.</dd></div>
           <div><dt>İlk 15'e karşı seri</dt><dd>O sırada ilk 15'te olan rakiplere karşı galibiyetler sayılır. Yenilgi ya da beraberlik, kime karşı olursa olsun seriyi bitirir. DQ ve NC bitirmez.</dd></div>
           <div><dt>İlk maç</dt><dd>Zirveye çıkış süresi, veri kaynağımızdaki ilk profesyonel maçtan başlar. Kayıtlarda eksik maç olabilir.</dd></div>
+        </dl>
+      </details>
+    </section>
+
+    <section id="prime-view" class="wrap prime" hidden aria-labelledby="prime-title">
+      <h1 id="prime-title">Prime vs Prime</h1>
+      <p class="goat-intro">İki dövüşçü, ikisi de en iyi zamanında. Kim kazanır?</p>
+      <div id="prime-body" hidden>
+        <div class="chips prime-presets" id="prime-presets" role="group" aria-label="Hazır eşleşmeler"></div>
+        <div class="p-duel" id="prime-duel">
+          <div class="p-side"><div class="p-card" id="prime-a"></div></div>
+          <div class="p-vs" aria-hidden="true">VS</div>
+          <div class="p-side"><div class="p-card" id="prime-b"></div></div>
+        </div>
+        <p class="sr-only" id="prime-live" role="status"></p>
+        <div id="prime-result"></div>
+        <button type="button" class="goat-share" id="prime-share">Bu eşleşmenin bağlantısını kopyala</button>
+      </div>
+      <details class="all-rules goat-how">
+        <summary>Nasıl hesaplıyoruz?</summary>
+        <dl>
+          <div><dt>Neden iki sonuç var?</dt><dd>Puanlar yıllar içinde yükseldi. Bunun ne kadarının sporun gelişmesi olduğu maç sonuçlarından bilinemez. O yüzden iki uç varsayımı ayrı ayrı hesaplıyoruz. Aynı dönemin farklı sıkletlerinde ise fark, sıkletlerin puan düzeyinden gelebilir.</dd></div>
+          <div><dt>En iyi zaman</dt><dd>Dövüşçünün kendi döneminin rakiplerine en çok fark attığı 12 ay. Bu ayların arka arkaya olması gerekmez. Son maçının üstünden bir yıldan fazla geçen aylar sayılmaz.</dd></div>
+          <div><dt>Dönemler eşit güçteyse</dt><dd>Dövüşçünün, sıkletinin ilk 10'undaki diğer isimlere attığı farkı sıkletin kalabalığına göre düzeltiriz. Sonra iki farkı bugünün ölçüsüyle karşılaştırıp modelin kazanma olasılığına çeviririz. Düzeltme kusursuz değil: az dövüşçülü eski dönemleri biraz kayırır.</dd></div>
+          <div><dt>Puanlar olduğu gibi alınırsa</dt><dd>O 12 aydaki güç puanlarını doğrudan karşılaştırıp kazanma olasılığına çeviririz. Bu, yıllar içindeki yükselişin tamamını gerçek gelişme sayar ve yeni dövüşçüleri kayırır.</dd></div>
+          <div><dt>Farklı sıkletler</dt><dd>Boy ve kilo farkı hesapta yok. İlk hesap herkesi kendi sıkletindeki üstünlüğüyle, ikincisi doğrudan güç puanıyla karşılaştırır.</dd></div>
+          <div><dt>Rekorlar</dt><dd>Diskalifiye (DQ) ve sonuçsuz (NC) maçlar galibiyet ya da yenilgi sayılmaz. Parantez içinde ayrıca yazarız.</dd></div>
+          <div><dt>Az veri</dt><dd>En iyi 12 ayının en az yarısı 2004'ten önceyse ya da 150'den az dövüşçülü bir sıkletteyse “az veri” yazarız. O sonuçlara daha az güven.</dd></div>
+          <div><dt>Kimler seçilebilir?</dt><dd>1997'den beri listelerimizden birine girmiş ve en az 12 ay aktif kalmış erkek dövüşçüler.</dd></div>
         </dl>
       </details>
     </section>

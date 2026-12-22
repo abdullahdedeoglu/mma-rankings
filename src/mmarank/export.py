@@ -8,7 +8,7 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import goat, records
+from . import goat, prime, records
 from .config import (ALGO_NAME, DIVISION_NAMES, MEN_DIVISIONS, ORGS, RULES, SITE_SRC, TTT_MODEL, params_hash,
                      site_params)
 from .data import Dataset
@@ -76,14 +76,17 @@ def lists_for_month(rows: list[dict], names: dict[int, str], size: int = RULES.l
 
 
 def fighter_pages(res: RunResult, names: dict[int, str], nat: dict[int, str], fight_log: dict,
-                  ids: set[int]) -> dict[int, dict]:
+                  ids: set[int], leads: dict[int, list[dict]] | None = None) -> dict[int, dict]:
     """Per-fighter data for the site: monthly rating history (months the fighter was
-    eligible for a list) and every bout with the rating change it caused."""
+    eligible for a list; last value: the lead over his rivals from prime.py, None in inactive months) and
+    every bout with the rating change it caused."""
+    era = {(f, r["ym"]): round(r["era"], 2) for f in ids for r in (leads or {}).get(f, ())}
     pages = {f: {"id": f, "name": names.get(f, "?"), "nat": nat.get(f), "hist": [], "fights": []} for f in ids}
     for ym in sorted(res.snapshots):
         for r in res.snapshots[ym]:
             if r["id"] in pages:
-                pages[r["id"]]["hist"].append([ym, round(r["mu"]), round(r["rd"]), round(r["score"])])
+                pages[r["id"]]["hist"].append([ym, round(r["mu"]), round(r["rd"]), round(r["score"]),
+                                               era.get((r["id"], ym))])
     for f, page in pages.items():
         page["fights"] = [[d, opp, names.get(opp, "?"), result, method, None if dmu is None else round(dmu, 1), promo]
                           for d, _, opp, result, method, dmu, promo in fight_log.get(f, [])]
@@ -112,7 +115,8 @@ def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict,
     if fight_log is not None:
         fdir = out_dir / "data" / "fighters"
         fdir.mkdir()
-        pages = fighter_pages(res, ds.names, nat or {}, fight_log, listed)
+        leads, unit, top = prime.leads(res.snapshots)
+        pages = fighter_pages(res, ds.names, nat or {}, fight_log, listed, leads)
         for f, page in pages.items():
             (fdir / f"{f}.json").write_text(json.dumps(page, separators=(",", ":"), ensure_ascii=False))
         index = sorted(([f, p["name"], p["nat"], p["hist"][-1][0] if p["hist"] else None] for f, p in pages.items()),
@@ -120,6 +124,8 @@ def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict,
         (fdir / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
         (out_dir / "data" / "goat.json").write_text(json.dumps(
             goat.build(res.snapshots, fight_log, ds.names, nat), separators=(",", ":"), ensure_ascii=False))
+        (out_dir / "data" / "prime.json").write_text(json.dumps(
+            prime.build(leads, unit, top, fight_log, ds.names, nat, listed), separators=(",", ":"), ensure_ascii=False))
         (out_dir / "data" / "records.json").write_text(json.dumps(
             records.build(res, fight_log, ds.names, ds.sex, nat, born, listed), separators=(",", ":"), ensure_ascii=False))
     meta = {

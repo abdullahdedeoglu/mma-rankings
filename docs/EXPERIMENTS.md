@@ -544,3 +544,13 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   görünür, sınır olmasa 60 ay olurdu. İlk kez daha sığ bir dönemde 1 numara olan 52 kişi "en hızlı" ve "en genç" listelerine girmez.
 - **Sürprizler:** maç öncesi olasılık, yalnızca önceki sonuçlarla. Ayın sürprizi için kazananın olasılığı %50'nin altında olmalı.
 - **Bağımsız denetim:** sayılar ayrı bir kodla yeniden hesaplandı; metin, eşitlik ve sıklet değiştirme durumlarındaki hatalar düzeltildi.
+
+### E3.11 · Prime vs Prime (dal: `prime`)
+
+- **Kod:** `src/mmarank/prime.py`, `tests/test_prime.py`; sayfa: `#prime`. Dövüşçünün en iyi 12 aktif ayı (en az 12 ay gerekir).
+- **İki sonuç:** (1) dönemler eşit güçteyse: ilk 10'daki diğer dokuz kişiye fark, o büyüklükteki bir sıkletin sıradan 1 numarasının farkına bölünür (GOAT ile aynı
+  ölçü) ve bugünün ölçüsüyle (1 birim = 273,5 puan) olasılığa çevrilir; (2) puanlar olduğu gibi alınırsa. Sporun gerçek gelişimi sonuçlardan ölçülemez (E3.8).
+- **Sınır:** Aralık 2026 sıkletleri 2002'nin boyutlarına seyreltilince 1 numaranın ortalama endeksi 0,80'den 1,05'e, 2006 boyutlarında 0,84'ten 0,99'a, 2012 boyutlarında
+  0,84'ten 0,87'ye çıktı. Yani düzeltme az dövüşçülü eski dönemleri biraz kayırır; sayfada yazıyor.
+- **Bağımsız denetim:** 3.421 satır ve olasılıklar ayrı bir kodla yeniden hesaplandı, aynı çıktı. Etiket, metin ve sayfa davranışındaki hatalar düzeltildi. "Başa baş", sitenin
+  geri kalanındaki gibi gösterilen yüzde 45–55 arasındayken yazar. Seyreltme deneyinde 30'dan az dövüşçülü sıkletler (2002'de BW) yok.

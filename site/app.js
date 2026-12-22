@@ -14,6 +14,8 @@ const state = { month: null, scope: "global", div: "HW" };
 let fighterView = null; // fighter id while a profile is open
 let goatView = false;
 let recordsView = false;
+let primeView = false;
+let primeRequest = 0;
 let listRequest = 0; // changes with every navigation, so that late data cannot overwrite a newer page
 let recordsScroll = 0; // the same for the records page
 let goatScroll = 0; // where the reader was when they opened a fighter from the calculator
@@ -58,9 +60,12 @@ function readHash() {
   const g = h.match(/^goat(?:\/(\d+(?:-\d+){4})?.*)?$/); // a damaged link still opens the calculator
   goatView = !!g;
   recordsView = h === "rekorlar";
+  const v = h.match(/^prime(?:\/(\d+)-(\d+).*|\/.*)?$/);
+  primeView = !!v;
+  if (v && v[1]) primePair = [+v[1], +v[2]];
   fighterView = m ? +m[1] : null;
   if (g && g[1]) goatWeights = g[1].split("-").map((x) => Math.min(GOAT_MAX, +x));
-  if (m || g || recordsView) return;
+  if (m || g || recordsView || primeView) return;
   const [month, scope, div] = h.split("/");
   if (month && meta.months.includes(month)) state.month = month;
   if (scope && (scope === "global" || meta.orgs[scope])) state.scope = scope;
@@ -78,11 +83,14 @@ function route() {
   const recordsY = $("records-view").hidden ? null : window.scrollY;
   if (fromGoat && !goatView) goatScroll = window.scrollY;
   if (recordsY !== null && !recordsView) recordsScroll = recordsY;
-  $("list-view").hidden = !!fighterView || goatView || recordsView;
+  const fromPrime = !$("prime-view").hidden;
+  if (fromPrime && !primeView) primeScroll = window.scrollY;
+  $("list-view").hidden = !!fighterView || goatView || recordsView || primeView;
   $("profile-view").hidden = !fighterView;
   $("goat-view").hidden = !goatView;
   $("records-view").hidden = !recordsView;
-  $("yontem").hidden = goatView || recordsView; // these pages have their own explanation
+  $("prime-view").hidden = !primeView;
+  $("yontem").hidden = goatView || recordsView || primeView; // these pages have their own explanation
   let view;
   if (goatView) {
     if (!fromGoat) top(0);
@@ -90,12 +98,15 @@ function route() {
   } else if (recordsView) {
     if (recordsY === null) top(0);
     view = renderRecords().then(() => { if (recordsY === null && recordsView) top(recordsScroll); });
+  } else if (primeView) {
+    if (!fromPrime) top(0);
+    view = renderPrime().then(() => { if (!fromPrime && primeView) top(primeScroll); });
   } else if (fighterView) {
     view = renderProfile(fighterView);
   } else {
     if (fromElsewhere) top(0);
     view = renderList().then(() => {
-      if (methodNext && !goatView && !recordsView && !fighterView) $("yontem").scrollIntoView({ behavior: "instant" });
+      if (methodNext && !$("list-view").hidden) $("yontem").scrollIntoView({ behavior: "instant" });
       methodNext = false;
     });
   }
@@ -495,6 +506,206 @@ async function renderRecords() {
   }).join("")}</div>`;
 }
 
+/* ---------- Prime vs Prime ---------- */
+
+const PRIME_PRESETS = [["Jones – Fedor", 35469, 4669], ["Aldo – Volkanovski", 15493, 65638], ["Khabib – Makhachev", 38215, 51614],
+  ["GSP – Usman", 7797, 70984], ["Silva – Adesanya", 1302, 64102]];
+const PRIME_FAR = 36; // best months at least three years apart: only then can the sport's progress be the reason
+let primeScroll = 0;
+let primeChartArgs = null; // what is drawn, for a redraw when the width changes
+let primePair = PRIME_PRESETS[0].slice(1);
+let primeData = null; // { unit, byId, list }
+const primeHash = () => `#prime/${primePair.join("-")}`;
+const monthNo = (ym) => +ym.slice(0, 4) * 12 + +ym.slice(5, 7);
+const primeDivs = (x) => [x.div, x.div2].filter(Boolean);
+// nine names are shared by two fighters
+const primeName = (x, other) => (x.name === other.name ? `${x.name} (${x.div}, ${x.best.slice(0, 4)})` : x.name);
+const whole = (p) => Math.min(99, Math.max(1, Math.round(p * 100)));
+
+async function loadPrime() {
+  if (primeData) return primeData;
+  const raw = await getJSON("data/prime.json");
+  const list = raw.fighters.map((f) => Object.fromEntries(raw.columns.map((c, i) => [c, f[i]])));
+  for (const x of list) x.key = norm(x.name);
+  primeData = { unit: raw.unit, list, byId: new Map(list.map((x) => [x.id, x])) };
+  return primeData;
+}
+
+// The two answers: the lead over rivals in today's units, and the published ratings as they are
+function primeOdds(a, b) {
+  const beta = meta.points_per_beta, sd = Math.sqrt(2 * beta * beta + a.rd * a.rd + b.rd * b.rd);
+  return { era: normalCdf((a.era - b.era) * primeData.unit / sd), raw: normalCdf((a.mu - b.mu) / sd) };
+}
+
+function primeCard(side, x) {
+  const box = $(`prime-${side}`), other = side === "a" ? "Birinci" : "İkinci";
+  box.innerHTML = `
+    <div class="p-pick"><input type="search" placeholder="Değiştir" aria-label="${other} dövüşçüyü değiştir" autocomplete="off" role="combobox"
+      aria-expanded="false" aria-controls="prime-${side}-list"><ul class="search-results" id="prime-${side}-list" role="listbox" hidden></ul></div>
+    <div class="p-who">${flag(x.nat)}<a href="#f/${x.id}" lang="en">${esc(x.name)}</a></div>
+    <dl><div><dt>Sıklet</dt><dd lang="en">${primeDivs(x).map((d) => esc(meta.divisions[d])).join(", ")}</dd></div>
+      <div><dt>En iyi ayı</dt><dd>${monthShort(x.best)}</dd></div>
+      <div><dt>O ayki rekoru</dt><dd>${x.record}${x.nc ? ` <small>(${x.nc} NC/DQ)</small>` : ""}</dd></div>
+      <div><dt>1 numarada</dt><dd>${x.first} ay</dd></div>
+      <div><dt>İlk 15'e karşı</dt><dd>${x.w15} galibiyet, ${x.l15} yenilgi</dd></div></dl>
+    ${x.thin ? `<p class="note">Az veri: bu sonuca daha az güven.</p>` : ""}`;
+  const input = box.querySelector("input"), list = box.querySelector("ul");
+  let hits = [], sel = -1, none = false;
+  const clear = () => { hits = []; sel = -1; none = false; draw(); };
+  const draw = () => {
+    list.hidden = !hits.length && !none;
+    input.setAttribute("aria-expanded", String(hits.length > 0));
+    if (sel >= 0) input.setAttribute("aria-activedescendant", `prime-${side}-${sel}`); else input.removeAttribute("aria-activedescendant");
+    list.innerHTML = hits.map((h, k) => `<li role="option" id="prime-${side}-${k}" aria-selected="${k === sel}" data-id="${h.id}">${flag(h.nat)}<span>${esc(h.name)}</span><small>${esc(meta.divisions[h.div])} · ${h.best.slice(0, 4)}</small></li>`).join("") ||
+      (none ? `<li role="option" aria-disabled="true" class="none">Sonuç yok. Yalnızca listelere girmiş erkek dövüşçüler var.</li>` : "");
+    if (none) $("prime-live").textContent = "Sonuç yok";
+  };
+  const pick = (id) => {
+    const k = side === "a" ? 0 : 1;
+    if (primePair[1 - k] === id) primePair.reverse(); else primePair[k] = id;
+    showPrime();
+    // not on a touch screen: the keyboard would cover the result
+    if (!matchMedia("(pointer: coarse)").matches) $(`prime-${side}`).querySelector("input").focus({ preventScroll: true });
+  };
+  input.addEventListener("input", () => {
+    const q = norm(input.value.trim());
+    hits = q.length < 2 ? [] : primeData.list.filter((f) => f.key.includes(q) && f.id !== x.id).slice(0, 8); // best first
+    sel = -1;
+    none = q.length > 1 && !hits.length;
+    draw();
+  });
+  input.addEventListener("keydown", (e) => {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && hits.length) {
+      e.preventDefault();
+      sel = (sel + (e.key === "ArrowDown" ? 1 : sel < 0 ? 0 : -1) + hits.length) % hits.length;
+      draw();
+    } else if (e.key === "Enter" && hits.length) pick(hits[Math.max(sel, 0)].id);
+    else if (e.key === "Escape") clear();
+  });
+  list.addEventListener("mousedown", (e) => e.preventDefault()); // keep the focus until the click lands
+  list.addEventListener("click", (e) => { const li = e.target.closest("li[data-id]"); if (li) pick(+li.dataset.id); });
+  input.addEventListener("blur", clear);
+}
+
+function primeVerdict(a, b, p) {
+  const side = (q) => (Math.abs(whole(q) - 50) <= TIE_BAND * 100 ? 0 : q > 0.5 ? 1 : -1); // the number shown decides
+  const e = side(p.era), r = side(p.raw), name = (s) => `<span lang="en">${esc(s > 0 ? primeName(a, b) : primeName(b, a))}</span>`;
+  if (!e && !r) return "İki hesapta da başa baş.";
+  if (e === r) return `İki hesapta da ${name(e)} önde.`;
+  if (!e) return `Dönemler eşitse başa baş. Puanlar olduğu gibi alınırsa ${name(r)} önde.`;
+  if (!r) return `Dönemler eşitse ${name(e)} önde. Puanlar olduğu gibi alınırsa başa baş.`;
+  if (Math.abs(monthNo(a.best) - monthNo(b.best)) < PRIME_FAR) return `İki hesap ayrışıyor: kendi rakiplerine attığı farkta ${name(e)}, güç puanında ${name(r)} önde.`;
+  return `Cevap, sporun ne kadar geliştiğine bağlı: dönemler eşitse ${name(e)}, puanlar olduğu gibi alınırsa ${name(r)} önde.`;
+}
+
+function showPrime() {
+  const [a, b] = primePair.map((id) => primeData.byId.get(id));
+  const na = esc(primeName(a, b)), nb = esc(primeName(b, a));
+  const p = primeOdds(a, b), request = ++primeRequest;
+  primeCard("a", a);
+  primeCard("b", b);
+  document.querySelectorAll("#prime-presets button[data-pair]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.pair === primePair.join())));
+  $("prime-share").textContent = "Bu eşleşmenin bağlantısını kopyala";
+  const bar = (title, hint, q) => {
+    const n = whole(q);
+    return `<section class="p-odds"><h2>${title}</h2><p class="note">${hint}</p>
+      <div class="p-nums"><b>%${n}</b><b>%${100 - n}</b></div>
+      <div class="p-bar" aria-hidden="true"><i style="width:${n}%"></i></div>
+      <div class="p-names" lang="en"><span>${na}</span><span>${nb}</span></div></section>`;
+  };
+  $("prime-result").innerHTML = `<p class="p-verdict">${primeVerdict(a, b, p)}</p>
+    <div class="r-grid">${bar("Dönemler eşit güçteyse", "Kazanma olasılığı, kendi rakiplerine attıkları farka göre", p.era)}${bar("Puanlar olduğu gibi alınırsa", "Kazanma olasılığı, güç puanlarına göre. Yeni dövüşçüleri kayırır", p.raw)}</div>
+    ${primeDivs(a).some((d) => primeDivs(b).includes(d)) ? "" : `<p class="note">Farklı sıkletler: boy ve kilo farkı hesapta yok.</p>`}
+    <div id="prime-more"></div>`;
+  $("prime-live").textContent = $("prime-result").querySelector(".p-verdict").textContent;
+  primeChartArgs = null;
+  history.replaceState(null, "", primeHash());
+  const how = (f) => (METHOD[f[4]] && METHOD[f[4]] !== "?" ? ` (${METHOD[f[4]]})` : "");
+  const ended = (f) => (f[3] === "W" ? `<b lang="en">${na}</b> kazandı${how(f)}` : f[3] === "L" ? `<b lang="en">${nb}</b> kazandı${how(f)}`
+    : f[3] === "D" ? "berabere bitti" : f[4] === "DQ" ? "diskalifiyeyle bitti (DQ)" : "sonuçsuz sayıldı (NC)");
+  return Promise.all(primePair.map((id) => getJSON(`data/fighters/${id}.json`))).then(([pa, pb]) => {
+    if (request !== primeRequest || !primeView) return;
+    const met = pa.fights.filter((f) => f[1] === b.id);
+    $("prime-more").innerHTML = `${met.length ? `<p class="p-met">Gerçekte ${met.length === 1 ? "bir kez" : `${met.length} kez`} karşılaştılar: ${met.map((f) => `${monthShort(f[0])}, ${ended(f)}`).join("; ")}.</p>` : ""}
+      <div id="prime-chart"></div>`;
+    primeChartArgs = [a, b, pa.hist, pb.hist];
+    drawPrimeChart();
+  }).catch(() => { if (request === primeRequest) $("prime-more").innerHTML = `<p class="note">Grafik yüklenemedi.</p>`; });
+}
+
+function drawPrimeChart() {
+  if (primeView && primeChartArgs && $("prime-chart")) $("prime-chart").innerHTML = primeChart(...primeChartArgs);
+}
+
+// Both careers on one scale, lined up at each man's best month
+function primeChart(a, b, ha, hb) {
+  // years far below the top 10 would flatten the rest, so they are left out (and the note says so)
+  const LOW = Math.min(-2, Math.floor(Math.min(a.era, b.era)) - 1), known = (v) => v !== null && v !== undefined;
+  const line = (x, h) => h.map((r) => [monthNo(r[0]) - monthNo(x.best), known(r[4]) && r[4] >= LOW ? r[4] : null]);
+  const cut = [...ha, ...hb].some((r) => known(r[4]) && r[4] < LOW);
+  const A = line(a, ha), B = line(b, hb), pts = [...A, ...B].filter((q) => q[1] !== null);
+  if (pts.length < 2) return "";
+  const w = Math.max(300, $("prime-result").clientWidth), H = Math.min(340, Math.max(230, w * 0.36)), L = 34, R = 10, T = 14, B0 = 30;
+  const x0 = Math.min(...pts.map((q) => q[0])), x1 = Math.max(...pts.map((q) => q[0])), y1 = Math.max(1.2, ...pts.map((q) => q[1])) * 1.05;
+  const X = (v) => L + (v - x0) / Math.max(1, x1 - x0) * (w - L - R), Y = (v) => T + (y1 - v) / (y1 - LOW) * (H - T - B0);
+  const path = (P) => {
+    let d = "", last = null;
+    for (const [m, v] of P) {
+      if (v === null) { last = null; continue; }
+      d += `${last !== null && m === last + 1 ? "L" : "M"}${X(m).toFixed(1)} ${Y(v).toFixed(1)}`;
+      last = m;
+    }
+    return d;
+  };
+  const years = [];
+  for (let k = Math.ceil(x0 / 12); k <= Math.floor(x1 / 12); k++) if (k % (w < 600 || x1 - x0 > 200 ? 4 : 2) === 0) years.push(k);
+  return `<section class="p-chartbox"><h2>Kendi rakiplerine karşı üstünlük</h2>
+    <p class="note">0: ilk 10 ortalaması. 1: sıradan bir 1 numara. İkisinin en iyi ayı üst üste.${cut ? ` Çok düşük aylar (${String(LOW).replace("-", "−")} altı) çizilmedi.` : ""}</p>
+    <p class="p-key" lang="en"><span><i class="ka"></i>${esc(primeName(a, b))}</span><span><i class="kb"></i>${esc(primeName(b, a))}</span></p>
+    <svg viewBox="0 0 ${w} ${H}" width="100%" role="img" aria-label="${esc(a.name)} ve ${esc(b.name)}: rakiplerine karşı üstünlük, en iyi aylarına göre hizalı">
+      ${[0, 1, 2].filter((v) => v < y1).map((v) => `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+      <line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${H - B0}" class="g z"/>
+      ${years.map((k) => `<text x="${X(k * 12)}" y="${H - 10}" text-anchor="middle">${k === 0 ? "En iyi ay" : `${k > 0 ? "+" : "−"}${Math.abs(k)} yıl`}</text>`).join("")}
+      <path d="${path(B)}" class="lb"/><path d="${path(A)}" class="la"/></svg></section>`;
+}
+
+async function renderPrime() {
+  document.title = "Prime vs Prime · MMA Rankings";
+  const request = listRequest;
+  await loadPrime();
+  if (request !== listRequest) return;
+  if (primePair[0] === primePair[1] || !primePair.every((id) => primeData.byId.has(id))) primePair = PRIME_PRESETS[0].slice(1);
+  if (!$("prime-presets").children.length) {
+    const chip = (label, pair, onClick) => {
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = label;
+      if (pair) x.dataset.pair = pair.join();
+      x.addEventListener("click", onClick);
+      return x;
+    };
+    $("prime-presets").replaceChildren(
+      ...PRIME_PRESETS.filter(([, a, b]) => primeData.byId.has(a) && primeData.byId.has(b))
+        .map(([label, ...pair]) => chip(label, pair, () => { primePair = pair.slice(); showPrime(); })),
+      chip("Rastgele", null, () => { // two of the hundred most dominant, same division
+        const best = primeData.list.filter((x) => !x.thin).slice(0, 100);
+        const a = best[Math.floor(Math.random() * best.length)];
+        const rivals = best.filter((x) => x.div === a.div && x !== a), pool = rivals.length ? rivals : best.filter((x) => x !== a);
+        primePair = [a.id, pool[Math.floor(Math.random() * pool.length)].id];
+        showPrime();
+      }));
+    $("prime-share").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href.split("#")[0] + primeHash());
+        $("prime-share").textContent = "Kopyalandı";
+        $("prime-live").textContent = "Bağlantı kopyalandı";
+      } catch { $("prime-share").textContent = "Kopyalanamadı; adres çubuğundan kopyala"; }
+    });
+  }
+  $("prime-body").hidden = false;
+  return showPrime();
+}
+
 /* ---------- charts ---------- */
 
 function segments(hist) {
@@ -733,7 +944,8 @@ function drawProfileChart(p) {
 
 /* ---------- search ---------- */
 
-const norm = (s) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i");
+const norm = (s) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i")
+  .replace(/ł/g, "l").replace(/ø/g, "o").replace(/đ/g, "d").replace(/-/g, " ");
 
 async function loadIndex() {
   if (!index) index = (await getJSON("data/fighters/index.json")).map((x) => [...x, norm(x[1])]);
@@ -823,11 +1035,12 @@ async function init() {
     open();
   });
   fresh("nav-goat", () => { go(goatHash()); goatScroll = 0; });
+  fresh("nav-prime", () => { go(primeHash()); primeScroll = 0; });
   fresh("nav-records", () => { go("#rekorlar"); recordsScroll = 0; });
   $("nav-list").addEventListener("click", (e) => { e.preventDefault(); go(listHash()); });
   document.querySelector('a[href="#yontem"]').addEventListener("click", (e) => {
     e.preventDefault();
-    if (goatView || recordsView) { methodNext = true; go(listHash()); return; }
+    if (goatView || recordsView || primeView) { methodNext = true; go(listHash()); return; }
     $("yontem").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
   // a row opens the summary sheet; ctrl/cmd-click still opens the profile link
@@ -842,7 +1055,7 @@ async function init() {
   let rt;
   window.addEventListener("resize", () => {
     clearTimeout(rt);
-    rt = setTimeout(() => { if (fighterView) getJSON(`data/fighters/${fighterView}.json`).then(drawProfileChart); }, 150);
+    rt = setTimeout(() => { if (fighterView) getJSON(`data/fighters/${fighterView}.json`).then(drawProfileChart); else drawPrimeChart(); }, 150);
   });
   window.addEventListener("hashchange", route);
   route();

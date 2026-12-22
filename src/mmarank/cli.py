@@ -37,8 +37,9 @@ def cmd_build(args) -> int:
     out = Path(args.out)
     conn = data._connect(db)
     nat = countries.load(conn)
+    born = dict(conn.execute("SELECT fighter_id, dob FROM fighters WHERE dob IS NOT NULL"))
     conn.close()
-    export.write_site(ds, res, release, bt, out, nat=nat, fight_log=fight_log)
+    export.write_site(ds, res, release, bt, out, nat=nat, fight_log=fight_log, born=born)
     (out / "data" / "duplicates_removed.json").write_text(json.dumps(ds.duplicates, indent=0))
     (out / "data" / "sex_conflicts.json").write_text(json.dumps(
         [{"a": a, "a_name": ds.names.get(a), "b": b, "b_name": ds.names.get(b)} for a, b in ds.sex_conflicts], indent=1))

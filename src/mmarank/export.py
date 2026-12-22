@@ -8,7 +8,7 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import goat
+from . import goat, records
 from .config import (ALGO_NAME, DIVISION_NAMES, MEN_DIVISIONS, ORGS, RULES, SITE_SRC, TTT_MODEL, params_hash,
                      site_params)
 from .data import Dataset
@@ -91,7 +91,8 @@ def fighter_pages(res: RunResult, names: dict[int, str], nat: dict[int, str], fi
 
 
 def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict, out_dir: Path,
-               nat: dict[int, str] | None = None, fight_log: dict | None = None) -> dict:
+               nat: dict[int, str] | None = None, fight_log: dict | None = None,
+               born: dict[int, str] | None = None) -> dict:
     if out_dir.exists():
         shutil.rmtree(out_dir)
     shutil.copytree(SITE_SRC, out_dir)
@@ -119,6 +120,8 @@ def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict,
         (fdir / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
         (out_dir / "data" / "goat.json").write_text(json.dumps(
             goat.build(res.snapshots, fight_log, ds.names, nat), separators=(",", ":"), ensure_ascii=False))
+        (out_dir / "data" / "records.json").write_text(json.dumps(
+            records.build(res, fight_log, ds.names, ds.sex, nat, born, listed), separators=(",", ":"), ensure_ascii=False))
     meta = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_release": release,

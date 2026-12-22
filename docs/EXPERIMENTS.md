@@ -536,3 +536,11 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   - Son maçın üstünden bir yıldan fazla geçen aylar artık hiçbir ölçütte sayılmıyor. Bu seçim eşit ağırlıkta 3. ve 4. sırayı değiştiriyor
     (Aldo 75,6, D. Johnson 74,9).
 - **Listelere etkisi:** hiçbir güç puanı değişmedi; yalnızca 1997-01 ile 2004-11 arasındaki LHW, MW, LW ve P4P listelerinde bazı yerler değişti.
+
+### E3.10 · Rekorlar sayfası (dal: `rekorlar`)
+
+- **Kod:** `src/mmarank/records.py`, `tests/test_records.py`; sayfa: `#rekorlar`. Sekiz rekor ve son ayın hareketleri; yalnızca kendi listelerimizden sayım.
+- **Kural:** sıklette en az 150 uygun dövüşçü olan aylar sayılır (E3.8). Bu yüzden 2002–2010 öncesindeki saltanatlar eksik ya da kısadır: Matt Hughes 46 ay
+  görünür, sınır olmasa 60 ay olurdu. İlk kez daha sığ bir dönemde 1 numara olan 52 kişi "en hızlı" ve "en genç" listelerine girmez.
+- **Sürprizler:** maç öncesi olasılık, yalnızca önceki sonuçlarla. Ayın sürprizi için kazananın olasılığı %50'nin altında olmalı.
+- **Bağımsız denetim:** sayılar ayrı bir kodla yeniden hesaplandı; metin, eşitlik ve sıklet değiştirme durumlarındaki hatalar düzeltildi.

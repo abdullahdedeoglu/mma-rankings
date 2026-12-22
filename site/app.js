@@ -13,7 +13,9 @@ let index = null; // [[id, name, nat, last listed month]]
 const state = { month: null, scope: "global", div: "HW" };
 let fighterView = null; // fighter id while a profile is open
 let goatView = false;
+let recordsView = false;
 let listRequest = 0; // changes with every navigation, so that late data cannot overwrite a newer page
+let recordsScroll = 0; // the same for the records page
 let goatScroll = 0; // where the reader was when they opened a fighter from the calculator
 let methodNext = false; // scroll to the method section once the list is drawn
 let lastFocus = null;
@@ -55,9 +57,10 @@ function readHash() {
   const m = h.match(/^f\/(\d+)$/);
   const g = h.match(/^goat(?:\/(\d+(?:-\d+){4})?.*)?$/); // a damaged link still opens the calculator
   goatView = !!g;
+  recordsView = h === "rekorlar";
   fighterView = m ? +m[1] : null;
   if (g && g[1]) goatWeights = g[1].split("-").map((x) => Math.min(GOAT_MAX, +x));
-  if (m || g) return;
+  if (m || g || recordsView) return;
   const [month, scope, div] = h.split("/");
   if (month && meta.months.includes(month)) state.month = month;
   if (scope && (scope === "global" || meta.orgs[scope])) state.scope = scope;
@@ -65,31 +68,39 @@ function readHash() {
 }
 
 function route() {
-  const goatY = goatView ? window.scrollY : null;
+  const top = (y) => window.scrollTo({ top: y, behavior: "instant" });
   listRequest++; // whatever is still loading belongs to the page being left
   readHash();
   $("load-error")?.remove();
   closeSheet();
   $("search-results").hidden = true;
   const fromElsewhere = $("list-view").hidden, fromGoat = !$("goat-view").hidden;
-  $("list-view").hidden = !!fighterView || goatView;
+  const recordsY = $("records-view").hidden ? null : window.scrollY;
+  if (fromGoat && !goatView) goatScroll = window.scrollY;
+  if (recordsY !== null && !recordsView) recordsScroll = recordsY;
+  $("list-view").hidden = !!fighterView || goatView || recordsView;
   $("profile-view").hidden = !fighterView;
   $("goat-view").hidden = !goatView;
-  $("yontem").hidden = goatView; // the calculator has its own explanation
+  $("records-view").hidden = !recordsView;
+  $("yontem").hidden = goatView || recordsView; // these pages have their own explanation
+  let view;
   if (goatView) {
-    if (!fromGoat) window.scrollTo(0, 0);
-    const y = fromGoat ? 0 : goatScroll;
-    renderGoat().then(() => { if (y && goatView) window.scrollTo({ top: y, behavior: "instant" }); }).catch(showError);
+    if (!fromGoat) top(0);
+    view = renderGoat().then(() => { if (!fromGoat && goatView) top(goatScroll); });
+  } else if (recordsView) {
+    if (recordsY === null) top(0);
+    view = renderRecords().then(() => { if (recordsY === null && recordsView) top(recordsScroll); });
   } else if (fighterView) {
-    if (goatY !== null) goatScroll = goatY;
-    renderProfile(fighterView).catch(showError);
+    view = renderProfile(fighterView);
   } else {
-    if (fromElsewhere) window.scrollTo(0, 0);
-    renderList().then(() => {
-      if (methodNext && !goatView && !fighterView) $("yontem").scrollIntoView({ behavior: "instant" });
+    if (fromElsewhere) top(0);
+    view = renderList().then(() => {
+      if (methodNext && !goatView && !recordsView && !fighterView) $("yontem").scrollIntoView({ behavior: "instant" });
       methodNext = false;
-    }).catch(showError);
+    });
   }
+  const request = listRequest;
+  view.catch((err) => { if (request === listRequest) showError(err); }); // not on a page opened meanwhile
 }
 
 function go(hash) {
@@ -422,6 +433,68 @@ async function renderGoat() {
   history.replaceState(null, "", goatHash());
 }
 
+/* ---------- records ---------- */
+
+const percent1 = (p) => `%${(p * 100).toFixed(1).replace(".", ",")}`;
+const ageText = (n) => `${Math.floor(n / 12)} yaş${n % 12 ? ` ${n % 12} ay` : ""}`;
+const span = (r) => (r.from === r.to ? monthShort(r.from) : `${monthShort(r.from)} – ${monthShort(r.to)}`);
+const divName = (d) => `<span lang="en">${esc(meta.divisions[d])}</span>`;
+const RECORDS = [ // key in records.json, title, explanation, big value, small print (HTML)
+  ["reigns", "En uzun saltanat", "Aralıksız en çok ay 1 numarada kalanlar", (r) => `${r.n} ay`,
+    (r) => `${divName(r.div)} · ${span(r)}${r.now ? " · sürüyor" : ""}`],
+  ["upsets", "En büyük sürprizler", "Kazanma şansı çok düşükken ilk 15'ten birini yenenler", (r) => percent1(r.p),
+    (r, who) => `Rakip: ${who(r.opp)} (${r.rank}. sırada) · ${monthShort(r.date)}`],
+  ["streaks", "İlk 15'e karşı en uzun seri", "Araya yenilgi ya da beraberlik girmeden, ilk 15'ten rakiplere karşı en çok galibiyet", (r) => `${r.n} galibiyet`,
+    (r) => `${span(r)}${r.open ? " · seri bozulmadı" : ""}`],
+  ["climbs", "Zirveye en hızlı çıkanlar", "İlk maçından 1 numaraya en kısa sürede ulaşanlar", (r) => `${r.n} ay`,
+    (r) => `${divName(r.div)} · ${r.bouts} maçta · ${monthShort(r.to)}`],
+  ["uncrowned", "Ebedi ikinciler", "Listemizde hiç 1 numara olmadan, toplamda en çok ay 2 numara olanlar", (r) => `${r.n} ay`,
+    (r) => `${r.divs.map(divName).join(" + ")} · ${span(r)}`],
+  ["two", "İki sıkletin kralı", "Birden çok sıklette 1 numara olanlar", (r) => `${r.divs.map((d) => d[1]).join(" + ")} ay`,
+    (r) => r.divs.map((d) => divName(d[0])).join(" + ")],
+  ["young", "En genç 1 numaralar", "İlk kez 1 numara olduklarındaki yaşları", (r) => ageText(r.n), (r) => `${divName(r.div)} · ${monthShort(r.at)}`],
+  ["old", "En yaşlı 1 numaralar", "Son kez 1 numara olduklarındaki yaşları", (r) => ageText(r.n), (r) => `${divName(r.div)} · ${monthShort(r.at)}`],
+];
+const RECORDS_OPEN = 5; // rows shown before "Devamını göster"
+
+async function renderRecords() {
+  const request = listRequest;
+  document.title = "Rekorlar · MMA Rankings";
+  const data = await getJSON("data/records.json");
+  if (request !== listRequest || $("records-body").children.length) return;
+  $("records-depth").textContent = data.min_depth;
+  const who = (id) => {
+    const [name, , page] = data.people[id];
+    return page ? `<a href="#f/${id}" lang="en">${esc(name)}</a>` : `<span lang="en">${esc(name)}</span>`;
+  };
+  const row = (id, value, small, rank = "") => `<li>${rank && `<b class="r-rank">${rank}</b>`}${flag(data.people[id][1])}
+    <div class="r-name">${who(id)}<small>${small}</small></div><b class="r-val">${value}</b></li>`;
+
+  const m = data.movers;
+  const RESULTS = { W: "Galibiyet", L: "Yenilgi", D: "Berabere", NC: "NC/DQ" };
+  const why = (r) => (r.bouts.length ? r.bouts.map(([res, opp]) => `${RESULTS[res]}: ${who(opp)}`).join(", ") : "Bu ay maçı yok");
+  const move = (r) => row(r.id, r.now === null ? `<span class="d down">${r.was} → çıktı</span>`
+    : r.was === null ? `<span class="d new">${r.now}. sıra</span>`
+      : `<span class="d ${r.now < r.was ? "up" : "down"}">${r.was} → ${r.now}</span>`,
+  `${divName(r.div)} · ${r.was === null ? (r.came ? `Önceki sıkleti: ${divName(r.came)}` : "Geçen ay sıralamada yoktu")
+    : r.went ? `Yeni sıkleti: ${divName(r.went[0])} (${r.went[1]}. sırada)` : r.now === null ? "Son 24 ayda maçı yok" : why(r)}`);
+  const column = (title, rows, none) => `<section class="r-card"><h3>${title}</h3>${rows.length
+    ? `<ol>${rows.map(move).join("")}</ol>` : `<p class="note">${none}</p>`}</section>`;
+  const u = m.upset;
+
+  $("records-body").innerHTML = `
+    <h2 class="r-h">Bu ayın hareketleri <span class="dim">· ${monthName(m.month)}</span></h2>
+    <p class="note">${monthName(m.before)} sonu ile ${fmtDate(data.through)} arasındaki fark.</p>
+    ${u ? `<div class="r-upset"><span class="note">Ayın sürprizi</span><p>${who(u.id)}, ${u.rank}. sıradaki ${who(u.opp)} karşısında kazandı. Maçtan önceki şansı <b>${percent1(u.p)}</b> idi.</p></div>` : ""}
+    <div class="r-grid">${column("En çok yükselenler", m.up, "Bu ay yükselen yok.")}${column("En çok düşenler", m.down, "Bu ay düşen yok.")}${m.new.length ? column("Yeni gelenler", m.new, "") : ""}</div>
+    <h2 class="r-h">Tüm zamanlar</h2>
+    <div class="r-grid">${RECORDS.filter(([key]) => data[key].length).map(([key, title, hint, value, small]) => {
+    const rows = data[key].map((r, i) => row(r.id, value(r), small(r, who), pad(i + 1)));
+    return `<section class="r-card r-top"><h3>${title}</h3><p class="note">${hint}</p><ol>${rows.slice(0, RECORDS_OPEN).join("")}</ol>${rows.length > RECORDS_OPEN
+      ? `<details><summary><span class="r-more">Devamını göster</span><span class="r-less">Daha az göster</span></summary><ol>${rows.slice(RECORDS_OPEN).join("")}</ol></details>` : ""}</section>`;
+  }).join("")}</div>`;
+}
+
 /* ---------- charts ---------- */
 
 function segments(hist) {
@@ -639,7 +712,7 @@ async function renderProfile(id) {
       <div class="note">μ ${x.mu} ± ${x.rd} · kazanma olasılığı %${Math.round(winProb(r.mu, r.rd, x.mu, x.rd) * 100)}</div>
       ${barHTML(x, ax)}</a>`).join("");
   }
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function recordOf(fights) {
@@ -743,10 +816,18 @@ async function init() {
   $("month").addEventListener("change", (e) => { state.month = e.target.value; go(listHash()); });
   $("scope").addEventListener("change", (e) => { state.scope = e.target.value; go(listHash()); });
   $("home").addEventListener("click", (e) => { e.preventDefault(); go(listHash()); });
+  // a fresh visit starts at the top; the same link again retries after a failed load
+  const fresh = (id, open) => $(id).addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    open();
+  });
+  fresh("nav-goat", () => { go(goatHash()); goatScroll = 0; });
+  fresh("nav-records", () => { go("#rekorlar"); recordsScroll = 0; });
   $("nav-list").addEventListener("click", (e) => { e.preventDefault(); go(listHash()); });
   document.querySelector('a[href="#yontem"]').addEventListener("click", (e) => {
     e.preventDefault();
-    if (goatView) { methodNext = true; go(listHash()); return; }
+    if (goatView || recordsView) { methodNext = true; go(listHash()); return; }
     $("yontem").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
   // a row opens the summary sheet; ctrl/cmd-click still opens the profile link

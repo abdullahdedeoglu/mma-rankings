@@ -155,8 +155,8 @@ function deltaHTML(r, prevRanks) {
   const p = prevRanks.get(r.id);
   if (p === undefined) return `<em class="d new">yeni</em>`;
   const d = p - r.rank;
-  if (d > 0) return `<em class="d up" title="Geçen ay ${p}.">▲${d}</em>`;
-  if (d < 0) return `<em class="d down" title="Geçen ay ${p}.">▼${-d}</em>`;
+  if (d > 0) return `<em class="d up" title="Önceki ay ${p}.">▲${d}</em>`;
+  if (d < 0) return `<em class="d down" title="Önceki ay ${p}.">▼${-d}</em>`;
   return `<em class="d">–</em>`;
 }
 
@@ -167,16 +167,19 @@ function shortRecord(rec) {
 }
 
 let currentRows = [];
+let listRequest = 0;
 
 async function renderList() {
   renderControls();
   history.replaceState(null, "", listHash());
   const i = meta.months.indexOf(state.month);
   const prevMonth = i > 0 ? meta.months[i - 1] : null;
+  const request = ++listRequest;
   const [data, prev] = await Promise.all([
     getJSON(`data/months/${state.month}.json`),
     prevMonth ? getJSON(`data/months/${prevMonth}.json`).catch(() => null) : null,
   ]);
+  if (request !== listRequest) return; // a newer list was asked for meanwhile
   const lists = listsOf(data, state.scope);
   if (!(lists[state.div] && lists[state.div].length)) {
     const first = Object.keys(meta.divisions).find((d) => lists[d] && lists[d].length);
@@ -225,6 +228,79 @@ async function renderList() {
   }));
   $("empty").hidden = rows.length > 0;
   $("legend").hidden = rows.length === 0;
+  renderStake();
+}
+
+/* ---------- "Masada kaç puan var?" card ---------- */
+
+// Points the winner gains and the loser drops: the model's one-bout update (soft_win in research/models.py).
+// s = probability that the official winner really was the better one (1 for a clear win).
+function boutPoints(win, lose, s) {
+  const beta = meta.points_per_beta, vw = win.rd ** 2, vl = lose.rd ** 2;
+  const c = Math.sqrt(2 * beta * beta + vw + vl);
+  const margin = beta * Math.SQRT2 * meta.params.model.p_draw / 2 * Math.sqrt(2 * Math.PI); // draw margin, p_draw is tiny
+  const a = (win.mu - lose.mu - margin) / c, b = (lose.mu - win.mu - margin) / c;
+  const pdf = (z) => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+  const g = (s * pdf(a) - (1 - s) * pdf(b)) / (s * normalCdf(a) + (1 - s) * normalCdf(b)) / c;
+  return { gain: Math.round(vw * g), loss: Math.round(vl * g) };
+}
+
+let stakeRows = null; // the list the card's fighters come from
+
+function renderStake() {
+  const card = $("stake"), rows = currentRows;
+  card.hidden = rows.length < 2;
+  if (card.hidden || stakeRows === rows) return;
+  stakeRows = rows;
+  const pick = [0, Math.min(4, rows.length - 1)];
+  ["stake-a", "stake-b"].forEach((id, k) => {
+    $(id).replaceChildren(...rows.map((r, i) => new Option(`${r.rank}. ${r.name}`, i, false, i === pick[k])));
+    $(id).dataset.last = pick[k];
+  });
+  $("stake-p4p").hidden = state.div !== "P4P";
+  updateStake(false);
+}
+
+function updateStake(announce) {
+  const a = currentRows[$("stake-a").value], b = currentRows[$("stake-b").value];
+  const split = document.querySelector('input[name="stake-how"]:checked').value === "split";
+  const s = split ? meta.params.model.s_split : meta.params.model.s_unanimous;
+  const aWins = boutPoints(a, b, s), bWins = boutPoints(b, a, s);
+  const chance = Math.min(99, Math.max(1, Math.round(winProb(a.mu, a.rd, b.mu, b.rd) * 100)));
+  const sides = [
+    { name: a.name, chance, gain: aWins.gain, loss: bWins.loss },
+    { name: b.name, chance: 100 - chance, gain: bWins.gain, loss: aWins.loss },
+  ];
+  $("stake-out").innerHTML = sides.map((x) => `<div>
+      <h4 lang="en">${esc(x.name)}</h4>
+      <dl><div><dt>Kazanma şansı</dt><dd>%${x.chance}</dd></div>
+      <div><dt>Kazanırsa</dt><dd class="gain">${signed(x.gain)}</dd></div>
+      <div><dt>Kaybederse</dt><dd>${signed(-x.loss)}</dd></div></dl></div>`).join("");
+  const [fav, dog] = chance >= 50 ? sides : [sides[1], sides[0]];
+  // how hard a rating moves in this bout is proportional to rd², so the less certain one swings more
+  const [sure, unsure] = a.rd <= b.rd ? [a, b] : [b, a];
+  const uneven = unsure.rd ** 2 > 1.25 * sure.rd ** 2;
+  const why = split ? "Hakemler bölünürse iki tarafın puanı da daha az oynar."
+    : fav.chance <= 60 ? "Yakın maç, iki taraf da kazanabilir." +
+      (uneven ? ` ${unsure.name} konusunda daha az eminiz; o yüzden onun puanı daha sert oynar.` : "")
+    : dog.gain > fav.gain ? `${dog.name} kazanırsa sürpriz olur. O yüzden onun için masada daha çok puan var.`
+    : `${fav.name} konusunda daha az eminiz. O yüzden onun puanı daha sert oynar.`;
+  $("stake-why").textContent = why;
+  if (announce) {
+    $("stake-live").textContent = sides.map((x) =>
+      `${x.name}: kazanma şansı yüzde ${x.chance}, kazanırsa artı ${x.gain}, kaybederse eksi ${x.loss}.`).join(" ") + ` ${why}`;
+  }
+}
+
+function setupStake() {
+  const sel = [$("stake-a"), $("stake-b")];
+  sel.forEach((el, k) => el.addEventListener("change", () => {
+    const other = sel[1 - k];
+    if (other.value === el.value) { other.value = el.dataset.last; other.dataset.last = other.value; } // same fighter twice: swap
+    el.dataset.last = el.value;
+    updateStake(true);
+  }));
+  document.querySelectorAll('input[name="stake-how"]').forEach((el) => el.addEventListener("change", () => updateStake(true)));
 }
 
 /* ---------- charts ---------- */
@@ -508,17 +584,20 @@ function setupSearch() {
 /* ---------- meta + init ---------- */
 
 function renderMeta() {
-  const t = meta.backtest.periods.test;
-  const fmt = (x) => x.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
-  let html = `Veri sürümü <code>${meta.data_release}</code> · algoritma <code>${meta.algorithm}</code> ` +
-    `· parametre özeti <code>${meta.params_hash}</code> · üretildi ${meta.generated_at.slice(0, 10)}.<br>` +
-    `Test dönemi (2021+) tahmin başarısı, iki dövüşçünün de en az 3 önceki maçı olan ${t.both_3plus_prior.n.toLocaleString("tr-TR")} maçta: ` +
-    `isabet %${fmt(t.both_3plus_prior.accuracy * 100)}, log loss ${fmt(t.both_3plus_prior.log_loss)} (yazı-tura: 0,693).`;
+  const t = meta.backtest.periods.test, all = t.both_3plus_prior;
+  const fmt = (x, d = 1) => x.toLocaleString("tr-TR", { maximumFractionDigits: d });
+  const pct = (x, d = 1) => `%${fmt(x * 100, d)}`;
+  let results = `Test dönemi: 2021 ve sonrası.<br>İki tarafın da en az 3 önceki maçı olan ${fmt(all.n)} maçta isabet: ${pct(all.accuracy)}. ` +
+    `Log loss: ${fmt(all.log_loss, 2)} (yazı-tura 0,693; düşük olan iyi).`;
   if (t.odds_subset_market) {
-    html += ` Bahis oranı olan ${t.odds_subset_model.n.toLocaleString("tr-TR")} maçta model isabeti %${fmt(t.odds_subset_model.accuracy * 100)}, ` +
-      `bahis piyasası %${fmt(t.odds_subset_market.accuracy * 100)}.`;
+    const own = t.odds_subset_model, market = t.odds_subset_market;
+    results += `<br>Bahis oranı bulunan ${fmt(own.n)} maçta isabet: biz ${pct(own.accuracy)}, bahis piyasası ${pct(market.accuracy)}.`;
+    $("hit-rate").textContent = "Kusursuz değiliz. 2021'den bu yana bahis oranı bulunan maçlarda kazananı " +
+      `bilme oranımız ${pct(own.accuracy, 0)}, bahis piyasasınınki ${pct(market.accuracy, 0)}.`;
   }
-  $("meta").innerHTML = html;
+  $("results").innerHTML = results;
+  $("meta").innerHTML = `Veri sürümü <code>${meta.data_release}</code> · algoritma <code>${meta.algorithm}</code> ` +
+    `· parametre özeti <code>${meta.params_hash}</code> · üretildi ${meta.generated_at.slice(0, 10)}`;
 }
 
 function showError(err) {
@@ -532,6 +611,7 @@ async function init() {
   readHash();
   renderMeta();
   setupSearch();
+  setupStake();
   const step = (k) => {
     const i = meta.months.indexOf(state.month) + k;
     if (i >= 0 && i < meta.months.length) { state.month = meta.months[i]; go(listHash()); }

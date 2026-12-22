@@ -63,19 +63,62 @@
     <section id="profile-view" class="wrap" hidden aria-live="polite"></section>
 
     <section class="wrap method" id="yontem">
-      <h2><span class="br">[</span> yöntem <span class="br">]</span></h2>
-      <ul>
-        <li><strong>Model:</strong> TrueSkill Through Time, tek global havuz. Her ayın listesi yalnızca o aya kadarki maçlarla hesaplanır; yeni maçlar, geçmiş rakiplerin gücünü de yeniden değerlendirir. KO, submission ve oybirliği kararı tam galibiyet sayılır; split ve majority kararlarda resmî kazananın gerçekten daha iyi olduğu %70 kabul edilir. DQ ve NC maçları dışarıda.</li>
-        <li><strong>Başlangıç puanı:</strong> Yeni bir dövüşçü, ilk maçını yaptığı organizasyonda son 24 ayda dövüşmüş deneyimli dövüşçülerin o tarihteki ortalama puanının yaklaşık 105 altından başlar (az veri varsa 1500'e doğru çekilir). Böylece küçük organizasyonlarda çok sayıda galibiyet toplamak puanı şişirmez.</li>
-        <li><strong>Sıralama puanı:</strong> μ − 2·RD − inaktivite cezası. Maç yapılmadıkça belirsizlik (RD) artar; ayrıca 12 aydan uzun süre maç yapmayan dövüşçünün sıralama puanından her ek ay için 20 puan düşülür. Bu ceza yalnızca sıralamayı etkiler, tahmin modelini değil. Emeklilik verisi kullanılmaz.</li>
-        <li><strong>Belirsizlik çubuğu:</strong> Geniş ekranda her satırdaki gri çubuk μ ± 2·RD aralığıdır; çubukları üst üste binen dövüşçülerin sırası kesin değildir. <em>Başa baş</em> işareti, komşu iki dövüşçünün modele göre birbirini yenme olasılığı %45 ile %55 arasındaysa konur.</li>
-        <li><strong>Liste şartları:</strong> En az 3 derecelendirilmiş maç, son 24 ayda maç. NC ve DQ maçları puanı değiştirmez ama aktiflik, organizasyon ve sıklet için sayılır. Organizasyon listeleri: son 18 ayda o organizasyonda maç yapmış olmak (bir dövüşçü birden fazla listede olabilir).</li>
-        <li><strong>P4P:</strong> Farklı sıkletler birbiriyle dövüşmediği için nesnel bir P4P yoktur. Buradaki P4P bir <em>sıklet içi üstünlük endeksi</em>dir: dövüşçünün kendi sıkletinin 5 numarasını yenme olasılığı. Yalnızca en az 10 sıralı dövüşçüsü olan sıkletler katılır; sığ sıkletlerin şampiyonları bu yüzden yüksek çıkabilir.</li>
-        <li><strong>Sıklet:</strong> Dövüşçünün son 3 yıldaki son 3 etiketli maçının en sık sıkleti. Böyle maç yoksa <em>sonraki</em> ilk etiketli maçı kullanılır; bu durum listede <span class="mark">≈</span> ile işaretlenir (zayıf gelecek bilgisi).</li>
-        <li><strong>Rekor:</strong> Yalnızca derecelendirilen maçlar (DQ/NC hariç), resmî rekordan farklı olabilir.</li>
-        <li><strong>Değişim:</strong> ▲/▼ aynı listede bir önceki aya göre sıra farkıdır; listeye yeni girenler "yeni" diye işaretlenir.</li>
-      </ul>
-      <div id="meta" class="note"></div>
+      <h2>Zirveye çıkmanın üç kuralı</h2>
+      <ol class="rules3">
+        <li><strong>Güçlüyü yen.</strong> <span>Rakibin ne kadar güçlüyse galibiyetin genelde o kadar değerli.</span></li>
+        <li><strong>Net kazan.</strong> <span>KO, submission ve oybirliği kararı aynı değerde. Split ve majority karar daha az kazandırır.</span></li>
+        <li><strong>Ortadan kaybolma.</strong> <span>Dövüşmedikçe puanın genelde düşer. Son 24 ayda maçın yoksa listeden çıkarsın.</span></li>
+      </ol>
+
+      <div class="stake" id="stake" hidden>
+        <h3>Masada kaç puan var?</h3>
+        <p class="stake-intro">Listeden iki dövüşçü seç, maçın değerini gör.</p>
+        <div class="stake-pick">
+          <select id="stake-a" class="stake-sel" aria-label="1. dövüşçü"></select>
+          <span class="stake-vs" aria-hidden="true">vs</span>
+          <select id="stake-b" class="stake-sel" aria-label="2. dövüşçü"></select>
+        </div>
+        <div class="stake-cols" id="stake-out"></div>
+        <fieldset class="stake-how">
+          <legend>Maç nasıl bitsin?</legend>
+          <label><input type="radio" name="stake-how" value="clear" checked><span><b>Net</b> KO, submission, oybirliği</span></label>
+          <label><input type="radio" name="stake-how" value="split"><span><b>Çekişmeli</b> split, majority</span></label>
+        </fieldset>
+        <p class="stake-why" id="stake-why"></p>
+        <p class="note">Bu hayalî bir maç. Sayılar dövüşçünün güç puanındaki değişimi gösterir; listedeki puan ayrıca belirsizliği ve uzun araları da hesaba katar. Gerçek listede sonuç farklı çıkabilir.<span id="stake-p4p" hidden> Kilo farkı hesaba katılmaz.</span></p>
+        <p class="sr-only" id="stake-live" role="status"></p>
+      </div>
+
+      <p class="hit-rate" id="hit-rate"></p>
+
+      <details class="all-rules">
+        <summary>Tüm kurallar</summary>
+        <h3>Puan</h3>
+        <dl>
+          <div><dt>Liste puanı</dt><dd>Güç − 2 × belirsizlik − ara cezası. Teknik yazımı: μ − 2·RD − ceza. Hem iyi olman hem de bunu yeterince maçla göstermen gerekir.</dd></div>
+          <div><dt>Ara cezası</dt><dd>Son maçın üstünden 12 ay geçince, her ek ay için 20 puan düşer. Bu ceza sıralamayı etkiler, kazanma şansını etkilemez. Emeklilik bilgisi kullanmıyoruz.</dd></div>
+          <div><dt>Maç sonucu</dt><dd>KO, submission ve oybirliği kararı tam galibiyet sayılır. Split ve majority kararda, resmî kazananın %70 ihtimalle gerçekten daha iyi olduğunu varsayarız. DQ ve NC puanı değiştirmez.</dd></div>
+          <div><dt>İlk puan</dt><dd>Yeni dövüşçünün ilk puanı, ilk maçını yaptığı organizasyona bağlıdır: orada son 24 ayda dövüşmüş deneyimli isimlerin ortalamasının yaklaşık 105 altı. Veri azsa bu ortalama 1500'e yaklaştırılır. Böylece küçük organizasyonlarda galibiyet toplayarak puan şişirmek zorlaşır.</dd></div>
+          <div><dt>Model</dt><dd>TrueSkill Through Time. Bütün dövüşçüler aynı havuzdadır. Yeni maçlar, eski rakiplerin gücünü de yeniden değerlendirir. Her ayın puanları yalnızca o aya kadarki maçlarla hesaplanır.</dd></div>
+        </dl>
+        <h3>Liste</h3>
+        <dl>
+          <div><dt>Kimler girer?</dt><dd>Puana sayılan en az 3 maçı ve son 24 ayda en az bir maçı olanlar. Her listede en fazla 15 kişi var. Şimdilik yalnızca erkek sıkletleri var; sıkleti bilinmeyenler listelenmez. NC ve DQ puanı değiştirmez ama aktiflik, organizasyon ve sıklet için sayılır.</dd></div>
+          <div><dt>Organizasyon listeleri</dt><dd>Son 18 ayda o organizasyonda dövüşenler girer. Bir dövüşçü birden fazla listede olabilir.</dd></div>
+          <div><dt>Sıklet</dt><dd>Son 3 yılda, sıkleti belli son 3 maçta en sık görülen sıklet. Büyük organizasyonlarda maçı varsa yalnızca onlara bakarız. Son 3 yılda böyle maç yoksa, sonraki maçlarından sıkleti bilinen ilkini kullanır ve <span class="mark">≈</span> koyarız; yani o satırda, o ay henüz bilinmeyen bir bilgi vardır. Sonraki maç da yoksa bilinen son sıklet kalır.</dd></div>
+          <div><dt>P4P</dt><dd>Farklı sıkletlerin kesin bir ortak sırası yok. Bizimki, dövüşçünün kendi sıkletindeki 5 numaraya göre ne kadar önde olduğunu gösterir. Aradaki puan farkını yüzdeye çeviririz; bu yüzde kazanma şansı değildir. Yalnızca listeye girme şartını karşılayan en az 10 dövüşçüsü olan sıkletler katılır. Rekabetin zayıf olduğu sıkletlerin şampiyonları yüksek çıkabilir.</dd></div>
+          <div><dt>Rekor</dt><dd>Yalnızca puana sayılan maçlar. DQ ve NC galibiyet ya da mağlubiyet yazılmaz; bu yüzden resmî rekordan farklı olabilir.</dd></div>
+        </dl>
+        <h3>İşaretler</h3>
+        <dl>
+          <div><dt>Başa baş</dt><dd>Alt alta duran iki dövüşçünün birbirini yenme şansı %45 ile %55 arasında.</dd></div>
+          <div><dt>Gri çubuk (geniş ekranda)</dt><dd>Dövüşçünün gücünün muhtemelen bulunduğu aralık: μ ± 2·RD. Çubuklar üst üste biniyorsa sıra kesin değildir.</dd></div>
+          <div><dt>▲ ▼ yeni</dt><dd>Aynı listede önceki aya göre kaç sıra çıktığı ya da indiği. “Yeni”: önceki ay bu listede yoktu.</dd></div>
+        </dl>
+        <h3>Ne kadar tutuyor?</h3>
+        <p id="results"></p>
+        <p id="meta" class="note"></p>
+      </details>
     </section>
   </main>
 

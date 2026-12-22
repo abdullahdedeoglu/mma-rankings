@@ -506,3 +506,33 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
 - **Kontrol:** `scripts/check_site_model.py`, birincil popülasyon, k = 10, ofset = 0,5: aylık 0,57367, günlük 0,57365;
   fark +0,00002, %95 GA [−0,00006; +0,00010]. Tahmin başarısı aynı.
 - **Süre:** bütün site ≈ 4,5 dk (Mac'te; başka bir hesapla aynı anda).
+
+### E3.8 · Puan düzeyi yıllar içinde kaydı mı? (havuz düzeyi tanısı, PROTOCOL §3; keşif)
+
+- **Kod:** `scripts/score_drift.py` (site modeli ve üç başka ilk puan kuralı), `scripts/score_drift_thin.py`. Veri: db-2026-12-21-2031, erkekler, her aralık sonu.
+- **Listelerdekilerin ortalama μ'sü:** 1997: 1882 (yalnızca 73 kişi), 2006: 2430, 2016: 2857, 2026: 3053. **Bütün uygun dövüşçüler:** 1626 → 1806;
+  sayıları 420 → 17.310, yayılımları (ss) 315 → 436.
+- **İlk puan kuralı ana neden değil:** 1997–2026 yükselişi sitede 1171, kural kapalıyken 1088, ofset 0'da 1243, ofset 1'de 1103; bütün geçmiş bilinerek 1058.
+  σ₀, γ ve veri kapsamı sınanmadı.
+- **Havuz büyüklüğü:** 2026 sıkletleri 2000'deki boylarına rastgele küçültülünce ilk 15 ortalaması 3087'den 2363'e iner (2000'de gerçekte 2092; 15'ten az
+  kişili sıkletler hariç). Yani yükselişin yaklaşık dörtte üçü havuz büyüklüğüyle birlikte kaybolur. Erken kayıtların rastgele örnek olduğu varsayılır.
+- **Ölçülemeyen:** herkesin birlikte gelişmesi maç sonuçlarından görülemez (PROTOCOL §9); yükselişin ne kadarının gerçek gelişme olduğu bilinmiyor.
+- **Ham zirve μ:** ilk 50'nin 46'sı 2018–2026'dan, 2011 öncesinden hiç yok.
+- **Aynı ayın diğer ilk 10'una fark:** ilk 50 dönemlere göre 12/12/9/17 (1997–2003, 2004–10, 2011–17, 2018–26). Ama bu ölçü de sığ sıkletleri kayırır:
+  2026'yı 2000 boyuna küçültmek 1 numaranın farkını 217'den 459'a çıkarır.
+- **Etiket eksiği:** sıkleti bilinmeyen uygun dövüşçüler 2000'de %64, 2006'da %55, 2026'da %1; erken listelerde gerçek rakipler eksik olabilir.
+- **GOAT için sonuç:** ham zirve puanı kullanılmaz. Fark, o sıkletin o ayki derinliğinde bir 1 numaradan beklenen farka bölünür (1 = olağan bir 1 numara),
+  1 numarada geçen aylar sığ sıkletlerde eksik sayılır, 2003 öncesi "düşük güven" diye işaretlenir. Bağımsız denetçinin aralık verisiyle ön hesabında ilk 50
+  dönemlere göre 3/19/10/18 dağıldı; bu düzeltme henüz tarafımızdan uygulanıp doğrulanmadı.
+
+### E3.9 · GOAT hesaplayıcı ölçütleri (dal: `goat`)
+
+- **Kod:** `src/mmarank/goat.py`, `tests/test_goat.py`; sayfa: `#goat`. Beş ölçüt: zirve, taht, büyük galibiyetler, uzun ömür, az yenilgi.
+  Ağırlıkları ziyaretçi seçer. Bu bir tahmin modeli değildir ve sınanabilir bir doğru cevabı yoktur; eşikler (150 kişi, 12 ay, 3 ön maç) yargıdır.
+- **Bağımsız denetim** (sayılar, sayfa kodu, metin; her bulgu ayrıca doğrulandı) sonrası düzeltilenler:
+  - UFC 13, 14 ve 17 turnuva finallerinin sıkletleri eski adlarıyla okunuyordu. Dan Henderson 1998–2001 arasında yanlışlıkla MW listesindeydi;
+    düzeltince eşit ağırlıkta 8. sıradan 17. sıraya indi.
+  - Gomi'nin 2004'teki iki PRIDE maçının sıklet etiketi yok sayıldı (`mappings/ignored_labels.csv`): öncesi ve sonrasıyla çelişiyor.
+  - Son maçın üstünden bir yıldan fazla geçen aylar artık hiçbir ölçütte sayılmıyor. Bu seçim eşit ağırlıkta 3. ve 4. sırayı değiştiriyor
+    (Aldo 75,6, D. Johnson 74,9).
+- **Listelere etkisi:** hiçbir güç puanı değişmedi; yalnızca 1997-01 ile 2004-11 arasındaki LHW, MW, LW ve P4P listelerinde bazı yerler değişti.

@@ -12,13 +12,17 @@ let meta = null;
 let index = null; // [[id, name, nat, last listed month]]
 const state = { month: null, scope: "global", div: "HW" };
 let fighterView = null; // fighter id while a profile is open
+let goatView = false;
+let listRequest = 0; // changes with every navigation, so that late data cannot overwrite a newer page
+let goatScroll = 0; // where the reader was when they opened a fighter from the calculator
+let methodNext = false; // scroll to the method section once the list is drawn
 let lastFocus = null;
 
 async function getJSON(url) {
   if (!cache.has(url)) cache.set(url, fetch(url).then((r) => {
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     return r.json();
-  }));
+  }).catch((err) => { cache.delete(url); throw err; })); // a failed download may be tried again
   return cache.get(url);
 }
 
@@ -49,8 +53,11 @@ function winProb(muA, rdA, muB, rdB) {
 function readHash() {
   const h = location.hash.replace(/^#/, "");
   const m = h.match(/^f\/(\d+)$/);
-  if (m) { fighterView = +m[1]; return; }
-  fighterView = null;
+  const g = h.match(/^goat(?:\/(\d+(?:-\d+){4})?.*)?$/); // a damaged link still opens the calculator
+  goatView = !!g;
+  fighterView = m ? +m[1] : null;
+  if (g && g[1]) goatWeights = g[1].split("-").map((x) => Math.min(GOAT_MAX, +x));
+  if (m || g) return;
   const [month, scope, div] = h.split("/");
   if (month && meta.months.includes(month)) state.month = month;
   if (scope && (scope === "global" || meta.orgs[scope])) state.scope = scope;
@@ -58,19 +65,30 @@ function readHash() {
 }
 
 function route() {
+  const goatY = goatView ? window.scrollY : null;
+  listRequest++; // whatever is still loading belongs to the page being left
   readHash();
+  $("load-error")?.remove();
   closeSheet();
   $("search-results").hidden = true;
-  if (fighterView) {
-    $("list-view").hidden = true;
-    $("profile-view").hidden = false;
+  const fromElsewhere = $("list-view").hidden, fromGoat = !$("goat-view").hidden;
+  $("list-view").hidden = !!fighterView || goatView;
+  $("profile-view").hidden = !fighterView;
+  $("goat-view").hidden = !goatView;
+  $("yontem").hidden = goatView; // the calculator has its own explanation
+  if (goatView) {
+    if (!fromGoat) window.scrollTo(0, 0);
+    const y = fromGoat ? 0 : goatScroll;
+    renderGoat().then(() => { if (y && goatView) window.scrollTo({ top: y, behavior: "instant" }); }).catch(showError);
+  } else if (fighterView) {
+    if (goatY !== null) goatScroll = goatY;
     renderProfile(fighterView).catch(showError);
   } else {
-    const fromProfile = !$("profile-view").hidden;
-    $("profile-view").hidden = true;
-    $("list-view").hidden = false;
-    if (fromProfile) window.scrollTo(0, 0);
-    renderList().catch(showError);
+    if (fromElsewhere) window.scrollTo(0, 0);
+    renderList().then(() => {
+      if (methodNext && !goatView && !fighterView) $("yontem").scrollIntoView({ behavior: "instant" });
+      methodNext = false;
+    }).catch(showError);
   }
 }
 
@@ -167,7 +185,6 @@ function shortRecord(rec) {
 }
 
 let currentRows = [];
-let listRequest = 0;
 
 async function renderList() {
   renderControls();
@@ -301,6 +318,108 @@ function setupStake() {
     updateStake(true);
   }));
   document.querySelectorAll('input[name="stake-how"]').forEach((el) => el.addEventListener("change", () => updateStake(true)));
+}
+
+/* ---------- GOAT calculator ---------- */
+
+const GOAT = [ // same order as "criteria" in goat.json
+  ["Zirve", "En iyi zamanında rakiplerinden ne kadar öndeydi?"],
+  ["Taht", "Listemizde kaç ay 1 numaraydı?"],
+  ["Büyük galibiyetler", "İlk 15'ten kimleri yendi?"],
+  ["Uzun ömür", "Listemizde kaç ay ilk 10'daydı?"],
+  ["Az yenilgi", "Güçlü isimleri yenerken ne kadar az yenildi?"],
+];
+const GOAT_MAX = 10;
+const GOAT_PRESETS = [["Dengeli", [5, 5, 5, 5, 5]], ["Zirve", [10, 3, 3, 0, 2]], ["Hükümdar", [3, 10, 2, 5, 2]],
+  ["Avcı", [2, 2, 10, 2, 3]], ["Az yenilen", [3, 2, 3, 0, 10]]];
+let goatWeights = GOAT_PRESETS[0][1].slice();
+const goatRows = new Map(); // fighter id -> list element, kept so that an open row stays open while the order changes
+const goatHash = () => `#goat/${goatWeights.join("-")}`;
+
+function goatRow(x) {
+  const li = document.createElement("li");
+  const facts = [
+    `<b>${x.m1}</b> ay 1 numara`, `<b>${x.m10}</b> ay ilk 10'da`,
+    `İlk 15'ten rakiplere karşı <b>${x.w15}</b> galibiyet, <b>${x.l15}</b> yenilgi`, `Toplam <b>${x.losses}</b> yenilgi (DQ hariç)`,
+    x.peak_at ? `En baskın olduğu ay: <b>${monthName(x.peak_at)}</b>` : "",
+  ].filter(Boolean);
+  li.innerHTML = `<details><summary>
+      <b class="g-rank"></b>${flag(x.nat)}
+      <span class="g-name"><span class="nm" lang="en">${esc(x.name)}</span><small>${esc(meta.divisions[x.div])}${x.early ? " · eski dönem" : ""}</small></span>
+      <b class="g-total"></b></summary>
+    <div class="g-body"><ul class="g-facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>
+      <dl class="g-bars">${GOAT.map(([label], k) => `<div><dt>${label}</dt><dd><i><i style="width:${x.s[k]}%"></i></i><span>${Math.round(x.s[k])}</span></dd></div>`).join("")}</dl>
+      <a href="#f/${x.id}">Dövüşçü sayfası</a></div></details>`;
+  return li;
+}
+
+function updateGoat(data) {
+  const sum = goatWeights.reduce((a, b) => a + b, 0), list = $("goat-rows");
+  document.querySelectorAll("#goat-sliders input").forEach((el, k) => {
+    el.value = goatWeights[k];
+    el.nextElementSibling.textContent = goatWeights[k]; // the slider itself announces its value
+  });
+  document.querySelectorAll("#goat-presets button").forEach((b, k) =>
+    b.setAttribute("aria-pressed", String(GOAT_PRESETS[k][1].join() === goatWeights.join())));
+  $("goat-share").textContent = "Listemin bağlantısını kopyala";
+  $("goat-empty").hidden = sum > 0;
+  list.hidden = sum === 0;
+  if (!sum) return [];
+  const before = new Map([...list.children].map((li) => [li, li.getBoundingClientRect().top]));
+  const top = data.fighters.map((x) => [x.s.reduce((a, v, k) => a + v * goatWeights[k], 0) / sum, x])
+    .sort((a, b) => b[0] - a[0]).slice(0, data.show);
+  const focused = document.activeElement;
+  list.replaceChildren(...top.map(([total, x], i) => {
+    if (!goatRows.has(x.id)) goatRows.set(x.id, goatRow(x));
+    const li = goatRows.get(x.id);
+    li.classList.toggle("top", i === 0);
+    li.querySelector(".g-rank").textContent = pad(i + 1);
+    li.querySelector(".g-total").textContent = total.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return li;
+  }));
+  if (list.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const li of list.children) { // slide from the old place to the new one
+      const dy = before.has(li) ? before.get(li) - li.getBoundingClientRect().top : 0;
+      if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+    }
+  }
+  return top;
+}
+
+async function renderGoat() {
+  document.title = "GOAT hesaplayıcı · MMA Rankings";
+  const data = await getJSON("data/goat.json");
+  if (!goatView) return;
+  const change = (announce) => {
+    const top = updateGoat(data);
+    if (!announce) return; // while dragging: browsers limit how often the address may change
+    history.replaceState(null, "", goatHash());
+    $("goat-live").textContent = top.slice(0, 3).map(([, x], i) => `${i + 1}. ${x.name}`).join(", ");
+  };
+  if (!$("goat-sliders").children.length) {
+    $("goat-sliders").innerHTML = GOAT.map(([label, hint], k) => `<label class="g-slider"><span><b>${label}</b><small>${hint}</small></span>
+      <input type="range" min="0" max="${GOAT_MAX}" step="1" data-k="${k}"><span class="g-w" aria-hidden="true"></span></label>`).join("");
+    $("goat-sliders").addEventListener("input", (e) => { goatWeights[+e.target.dataset.k] = +e.target.value; change(false); });
+    $("goat-sliders").addEventListener("change", () => change(true));
+    $("goat-presets").replaceChildren(...GOAT_PRESETS.map(([name, w]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = name;
+      b.addEventListener("click", () => { goatWeights = w.slice(); change(true); });
+      return b;
+    }));
+    $("goat-share").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href.split("#")[0] + goatHash());
+        $("goat-share").textContent = "Kopyalandı";
+        $("goat-live").textContent = "Bağlantı kopyalandı";
+      } catch { $("goat-share").textContent = "Kopyalanamadı; adres çubuğundan kopyala"; }
+    });
+  }
+  $("goat-body").hidden = false;
+  updateGoat(data);
+  history.replaceState(null, "", goatHash());
 }
 
 /* ---------- charts ---------- */
@@ -446,10 +565,11 @@ async function findInLists(id) {
 }
 
 async function renderProfile(id) {
-  const view = $("profile-view");
+  const view = $("profile-view"), request = listRequest;
   view.innerHTML = `<p class="note crumb">Yükleniyor…</p>`;
   const [p, at] = await Promise.all([getJSON(`data/fighters/${id}.json`), findInLists(id)]);
   await loadIndex();
+  if (request !== listRequest) return; // the reader has moved on
   const known = new Map(index.map((x) => [x[0], x]));
   document.title = `${p.name} · MMA Rankings`;
   const last = p.hist[p.hist.length - 1];
@@ -465,6 +585,7 @@ async function renderProfile(id) {
         : `<span class="d new">listeye yeni girdi</span>`;
     }
   }
+  if (request !== listRequest) return;
   const scopeName = at ? (at.scope === "global" ? "Global" : meta.orgs[at.scope].name) : "";
   const lastFight = p.fights.length ? p.fights[p.fights.length - 1] : null;
   const recent = p.fights.filter((f) => f[0] >= `${+state.month.slice(0, 4) - 2}${state.month.slice(4)}`);
@@ -601,8 +722,9 @@ function renderMeta() {
 }
 
 function showError(err) {
+  $("load-error")?.remove();
   document.querySelector("main").insertAdjacentHTML("afterbegin",
-    `<p class="note wrap">Veri yüklenemedi: ${esc(String(err))}</p>`);
+    `<p class="note wrap" id="load-error" role="alert">Veri yüklenemedi: ${esc(String(err))}</p>`);
 }
 
 async function init() {
@@ -624,6 +746,7 @@ async function init() {
   $("nav-list").addEventListener("click", (e) => { e.preventDefault(); go(listHash()); });
   document.querySelector('a[href="#yontem"]').addEventListener("click", (e) => {
     e.preventDefault();
+    if (goatView) { methodNext = true; go(listHash()); return; }
     $("yontem").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
   // a row opens the summary sheet; ctrl/cmd-click still opens the profile link

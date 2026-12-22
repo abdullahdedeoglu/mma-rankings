@@ -53,7 +53,7 @@ assert set(_WOMEN.values()) == set(WOMEN_DIVISIONS)
 class Parsed:
     key: str | None  # e.g. 'MIDDLE'
     women: bool  # label itself says women's
-    title: bool
+    title: bool  # a belt; the final of a one-night tournament does not count
 
 
 def parse_label(label: str | None) -> Parsed:
@@ -61,7 +61,8 @@ def parse_label(label: str | None) -> Parsed:
         return Parsed(None, False, False)
     s = label.lower()
     women = "women" in s
-    title = "title" in s or "championship" in s
+    # Tournament finals carry the same name of the time as the bouts before them (UFC 13-17)
+    title = ("title" in s or "championship" in s) and "tournament" not in s
     if "catch" in s or "open weight" in s or "openweight" in s or "pound for pound" in s:
         return Parsed(None, women, title)
     for name, key in _NAMES:
@@ -83,6 +84,13 @@ class Override:
     parsed: str
     maps_to: str
     scope: str
+
+
+@lru_cache(maxsize=1)
+def ignored_labels() -> frozenset[tuple[str, frozenset[str]]]:
+    """Single bouts whose source label contradicts the fighters' other bouts: (date, the two names)."""
+    with open(MAPPINGS_DIR / "ignored_labels.csv", newline="") as fh:
+        return frozenset((r["date"], frozenset((r["fighter_a"], r["fighter_b"]))) for r in csv.DictReader(fh))
 
 
 @lru_cache(maxsize=1)

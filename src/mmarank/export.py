@@ -8,6 +8,7 @@ import statistics
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import goat
 from .config import (ALGO_NAME, DIVISION_NAMES, MEN_DIVISIONS, ORGS, RULES, SITE_SRC, TTT_MODEL, params_hash,
                      site_params)
 from .data import Dataset
@@ -116,6 +117,8 @@ def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict,
         index = sorted(([f, p["name"], p["nat"], p["hist"][-1][0] if p["hist"] else None] for f, p in pages.items()),
                        key=lambda x: x[1])
         (fdir / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
+        (out_dir / "data" / "goat.json").write_text(json.dumps(
+            goat.build(res.snapshots, fight_log, ds.names, nat), separators=(",", ":"), ensure_ascii=False))
     meta = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_release": release,

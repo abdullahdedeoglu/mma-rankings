@@ -15,6 +15,7 @@
       <a class="logo" href="#" id="home">MMA <span>Rankings</span></a>
       <nav class="nav" aria-label="Site">
         <a href="#" id="nav-list">Sıralamalar</a>
+        <a href="#goat" id="nav-goat">GOAT</a>
         <a href="#yontem">Yöntem</a>
       </nav>
       <div class="search" role="search">
@@ -61,6 +62,37 @@
     </section>
 
     <section id="profile-view" class="wrap" hidden aria-live="polite"></section>
+
+    <section id="goat-view" class="wrap goat" hidden aria-labelledby="goat-title">
+      <h1 id="goat-title">GOAT hesaplayıcı</h1>
+      <p class="goat-intro">Tüm zamanların en iyisi kim? Neye önem verdiğini seç, listeyi kendin kur.</p>
+      <div class="goat-cols" id="goat-body" hidden>
+        <div class="goat-panel">
+          <div class="chips goat-presets" id="goat-presets" role="group" aria-label="Hazır ayarlar"></div>
+          <div id="goat-sliders"></div>
+          <button type="button" class="goat-share" id="goat-share">Listemin bağlantısını kopyala</button>
+          <p class="sr-only" id="goat-live" role="status"></p>
+        </div>
+        <div>
+          <ol id="goat-rows" class="goat-rows"></ol>
+          <p id="goat-empty" class="note" hidden>En az bir ölçüte önem ver, liste gelsin.</p>
+        </div>
+      </div>
+      <details class="all-rules goat-how">
+        <summary>Nasıl hesaplıyoruz?</summary>
+        <dl>
+          <div><dt>Toplam puan</dt><dd>Her ölçütte en iyi dövüşçü 100 alır, diğerleri ona göre puanlanır. Toplam, bu puanların ortalamasıdır. Daha çok önem verdiğin ölçüt ortalamayı daha çok etkiler.</dd></div>
+          <div><dt>Herkes kendi dönemine göre</dt><dd>Bugünün puanıyla 2005'in puanı karşılaştırılamaz. O yüzden her dövüşçüyü aynı ayın diğer isimleriyle kıyaslıyoruz. Bu liste “kim kimi yenerdi?” sorusunu değil, “kim kendi döneminde daha baskındı?” sorusunu yanıtlar.</dd></div>
+          <div><dt>Zirve</dt><dd>En iyi 12 ayında, sıkletinin ilk 10'undaki diğer isimlere attığı fark. Az kişilik bir sıklette fark atmak daha kolaydır, o yüzden farkı sıkletin kalabalığına göre düzeltiriz.</dd></div>
+          <div><dt>Taht ve uzun ömür</dt><dd>Kendi sıkletindeki aylık listemizde 1 numara olduğu ve ilk 10'da kaldığı aylar. Kemerle ilgisi yok. Son maçının üstünden bir yıldan fazla geçtiyse o aylar sayılmaz.</dd></div>
+          <div><dt>Büyük galibiyetler</dt><dd>Bir önceki ayın sonunda ilk 15'te olan rakiplere karşı galibiyetler. Rakibin sırası ne kadar yüksekse o kadar çok kazandırır.</dd></div>
+          <div><dt>Az yenilgi</dt><dd>İlk 15'ten isimleri yenip ne kadar az kaybettiği. DQ dışındaki bütün yenilgiler sayılır, rakip kim olursa olsun. Az büyük maç yapan, hiç yenilmese de tam puan alamaz.</dd></div>
+          <div><dt>Küçük sıkletler</dt><dd>O ay sıklette listeye girebilecek 150'den az dövüşçü varsa (en az 3 maç, son 24 ayda en az 1 maç) o ayki sıra da o ayki galibiyet de daha az sayılır.</dd></div>
+          <div><dt>Eski dönem işareti</dt><dd>Eski yıllarda birçok dövüşçünün sıkleti kayıtlı değil: 2003'te yaklaşık üçte ikisinin, 2010'da yaklaşık %40'ının. O listelerde gerçek rakipler eksik olabilir. İlk 10'daki aylarının ya da en iyi 12 ayının en az yarısı 2004'ten önceyse adının yanına “eski dönem” yazıyoruz.</dd></div>
+          <div><dt>Maçlar</dt><dd>Ocak 1997'den bugüne aylık listelerimizi kullanıyoruz. DQ ve NC galibiyet ya da yenilgi sayılmaz. Şimdilik yalnızca erkekler var.</dd></div>
+        </dl>
+      </details>
+    </section>
 
     <section class="wrap method" id="yontem">
       <h2>Zirveye çıkmanın üç kuralı</h2>

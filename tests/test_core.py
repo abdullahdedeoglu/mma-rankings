@@ -59,6 +59,9 @@ def test_pride_and_pre2001_ufc_overrides():
     assert label_key("Lightweight Bout", "UFC", "1999-05-07")[0] is None
     # UFC 12-15 'Lightweight' meant under 200 lb
     assert label_key("Lightweight Bout", "UFC", "1997-05-30")[0] == "LIGHTHEAVY"
+    # ... and so did the finals of those tournaments
+    assert label_key("UFC 13 Lightweight Tournament Title Bout", "UFC", "1997-05-30")[0] == "LIGHTHEAVY"
+    assert label_key("UFC 17 Middleweight Tournament Title Bout", "UFC", "1998-05-15")[0] == "LIGHTHEAVY"
     # ... but retro-fitted title labels keep their modern meaning
     assert label_key("UFC Light Heavyweight Title Bout", "UFC", "1999-05-07")[0] == "LIGHTHEAVY"
     assert label_key("Middleweight Bout", "UFC", "2010-01-01")[0] == "MIDDLE"

@@ -206,12 +206,15 @@ def load(canon_db: Path, wikidata_csv: Path | None = EXTERNAL_DIR / "wikidata_sh
     report: dict = {}
     db = _connect(canon_db)
     bouts = read_bouts(db, report)
+    names = dict(db.execute("SELECT fighter_id, name FROM fighters"))
+    ignored = divisions.ignored_labels()
     for b in bouts:
         b.div_key, b.women_label = divisions.label_key(b.weight_class, b.promotion, b.date)
+        if (b.date, frozenset((names.get(b.a), names.get(b.b)))) in ignored:
+            b.div_key = None
     bouts, dup_log = drop_near_duplicates(bouts, report)
     sex, conflicts, sex_stats = infer_sex(db, bouts, wikidata_csv)
     report["sex"] = sex_stats
-    names = dict(db.execute("SELECT fighter_id, name FROM fighters"))
     bouts.sort(key=lambda x: (x.date, x.fight_id))
     report["bouts"] = sum(b.rated for b in bouts)
     report["unrated_activity_bouts"] = sum(not b.rated for b in bouts)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -20,7 +21,7 @@ BUILD_DIR = ROOT / "build"
 SITE_SRC = ROOT / "site"
 
 FIGHT_CANON_REPO = "Jadevit/fight-canon-db"
-ALGO_NAME = "glicko1-mov"
+ALGO_NAME = "ttt-method-promo"
 
 
 @dataclass(frozen=True)
@@ -80,7 +81,28 @@ class RankingRules:
     p4p_within_weight: float = 1.0
 
 
+@dataclass(frozen=True)
+class TTTParams:
+    """Published rating model: TrueSkill Through Time + result strength + debut prior.
+    Values are the full-sequence choices of EXPERIMENTS E3.4; skills are in beta units."""
+    sigma0: float = 2.0  # prior sd of a debutant
+    gamma: float = 0.15  # skill drift per sqrt(month)
+    p_draw: float = 0.005
+    s_unanimous: float = 1.0  # probability that the official winner was the better performer
+    s_split: float = 0.7  # split and majority decisions
+    promo_k: float = 10.0
+    promo_offset: float = 0.5
+    promo_window_months: float = 24.0
+    sweeps_per_month: int = 1
+    # Display only: 1500 + points_per_beta * skill, so that point gaps read roughly like Elo gaps
+    display_base: float = 1500.0
+    points_per_beta: float = 1.702 / math.sqrt(2) * 400 / math.log(10)
+
+
+# MODEL's Glicko settings are kept for the research comparisons; the site uses only its
+# display_k and inactivity settings.
 MODEL = ModelParams()
+TTT_MODEL = TTTParams()
 RULES = RankingRules()
 
 # Canonical divisions (upper limit in lbs). Men's lists only in the MVP.
@@ -126,6 +148,12 @@ ORGS = {
 }
 
 
-def params_hash(model: ModelParams = MODEL, rules: RankingRules = RULES) -> str:
-    blob = json.dumps({"model": asdict(model), "rules": asdict(rules)}, sort_keys=True)
+def site_params(ttt: TTTParams = TTT_MODEL, model: ModelParams = MODEL, rules: RankingRules = RULES) -> dict:
+    """Exactly the settings that shape the published lists."""
+    ranking = {k: getattr(model, k) for k in ("display_k", "inactivity_grace_months", "inactivity_penalty")}
+    return {"model": asdict(ttt), "ranking": ranking, "rules": asdict(rules)}
+
+
+def params_hash(ttt: TTTParams = TTT_MODEL, model: ModelParams = MODEL, rules: RankingRules = RULES) -> str:
+    blob = json.dumps({"algorithm": ALGO_NAME, **site_params(ttt, model, rules)}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:10]

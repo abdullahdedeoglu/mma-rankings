@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import backtest, countries, data, engine, export, fetch, validate
+from . import backtest, countries, data, engine, export, fetch, site_model, validate
 from .config import BUILD_DIR
 
 
@@ -27,7 +27,7 @@ def cmd_build(args) -> int:
     ds = data.load(db)
     print(f"[build] {len(ds.bouts)} bouts loaded ({time.time() - t0:.0f}s)")
     fight_log: dict = {}
-    res = engine.run(ds, fight_log=fight_log)
+    res = site_model.run(ds, fight_log=fight_log)
     print(f"[build] {len(res.snapshots)} monthly snapshots, data through {res.last_date} ({time.time() - t0:.0f}s)")
     problems = validate.check(ds, res)
     if problems and not args.force:

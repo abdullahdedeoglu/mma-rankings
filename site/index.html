@@ -54,10 +54,9 @@
       <ol id="rows" class="rows"></ol>
       <p id="empty" class="note" hidden>Bu ay ve kapsam için listelenecek dövüşçü yok.</p>
       <p class="legend note" id="legend">
-        <span><i class="lg-dot"></i> nokta = μ</span>
-        <span><i class="lg-bar"></i> çubuk = μ ± 2·RD</span>
-        <span><i class="lg-tick"></i> kırmızı çizgi = sıralama puanı</span>
-        <span class="lg-tie">[ başa baş ] = komşu iki dövüşçünün birbirini yenme olasılığı %45–55</span>
+        <span class="lg-w"><i class="lg-dot"></i> nokta = tahmini güç (μ)</span>
+        <span class="lg-w"><i class="lg-bar"></i> gri çubuk = belirsizlik (μ ± 2·RD)</span>
+        <span class="lg-tie">başa baş = komşu iki dövüşçünün birbirini yenme olasılığı %45–55</span>
       </p>
     </section>
 
@@ -66,10 +65,10 @@
     <section class="wrap method" id="yontem">
       <h2><span class="br">[</span> yöntem <span class="br">]</span></h2>
       <ul>
-        <li><strong>Model:</strong> Glicko-1, tek global havuz. Bitiş yöntemine göre ağırlıklı sonuç (KO/SUB 1,0 · UD 0,9 · MD 0,6 · SD 0,55). DQ ve NC maçları dışarıda.</li>
-        <li><strong>Başlangıç puanı:</strong> Yeni bir dövüşçü, ilk maçını yaptığı organizasyonda son 24 ayda dövüşmüş deneyimli dövüşçülerin o tarihteki ortalama puanının 100 altından başlar (az veri varsa 1500'e doğru çekilir). Böylece küçük organizasyonlarda çok sayıda galibiyet toplamak puanı şişirmez.</li>
+        <li><strong>Model:</strong> TrueSkill Through Time, tek global havuz. Her ayın listesi yalnızca o aya kadarki maçlarla hesaplanır; yeni maçlar, geçmiş rakiplerin gücünü de yeniden değerlendirir. KO, submission ve oybirliği kararı tam galibiyet sayılır; split ve majority kararlarda resmî kazananın gerçekten daha iyi olduğu %70 kabul edilir. DQ ve NC maçları dışarıda.</li>
+        <li><strong>Başlangıç puanı:</strong> Yeni bir dövüşçü, ilk maçını yaptığı organizasyonda son 24 ayda dövüşmüş deneyimli dövüşçülerin o tarihteki ortalama puanının yaklaşık 105 altından başlar (az veri varsa 1500'e doğru çekilir). Böylece küçük organizasyonlarda çok sayıda galibiyet toplamak puanı şişirmez.</li>
         <li><strong>Sıralama puanı:</strong> μ − 2·RD − inaktivite cezası. Maç yapılmadıkça belirsizlik (RD) artar; ayrıca 12 aydan uzun süre maç yapmayan dövüşçünün sıralama puanından her ek ay için 20 puan düşülür. Bu ceza yalnızca sıralamayı etkiler, tahmin modelini değil. Emeklilik verisi kullanılmaz.</li>
-        <li><strong>Belirsizlik çubuğu:</strong> Her satırdaki çubuk μ ± 2·RD aralığıdır; çubukları üst üste binen dövüşçülerin sırası kesin değildir. <em>Başa baş</em> işareti, komşu iki dövüşçünün Glicko'ya göre birbirini yenme olasılığı %45 ile %55 arasındaysa konur.</li>
+        <li><strong>Belirsizlik çubuğu:</strong> Geniş ekranda her satırdaki gri çubuk μ ± 2·RD aralığıdır; çubukları üst üste binen dövüşçülerin sırası kesin değildir. <em>Başa baş</em> işareti, komşu iki dövüşçünün modele göre birbirini yenme olasılığı %45 ile %55 arasındaysa konur.</li>
         <li><strong>Liste şartları:</strong> En az 3 derecelendirilmiş maç, son 24 ayda maç. NC ve DQ maçları puanı değiştirmez ama aktiflik, organizasyon ve sıklet için sayılır. Organizasyon listeleri: son 18 ayda o organizasyonda maç yapmış olmak (bir dövüşçü birden fazla listede olabilir).</li>
         <li><strong>P4P:</strong> Farklı sıkletler birbiriyle dövüşmediği için nesnel bir P4P yoktur. Buradaki P4P bir <em>sıklet içi üstünlük endeksi</em>dir: dövüşçünün kendi sıkletinin 5 numarasını yenme olasılığı. Yalnızca en az 10 sıralı dövüşçüsü olan sıkletler katılır; sığ sıkletlerin şampiyonları bu yüzden yüksek çıkabilir.</li>
         <li><strong>Sıklet:</strong> Dövüşçünün son 3 yıldaki son 3 etiketli maçının en sık sıkleti. Böyle maç yoksa <em>sonraki</em> ilk etiketli maçı kullanılır; bu durum listede <span class="mark">≈</span> ile işaretlenir (zayıf gelecek bilgisi).</li>

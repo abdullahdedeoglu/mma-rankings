@@ -33,12 +33,15 @@ const flag = (code, cls = "flag") => code
   : `<span class="${cls} none" aria-hidden="true"></span>`;
 const listHash = () => `#${state.month}/${state.scope}/${state.div}`;
 
-// Glicko-1 win probability, the same formula as the rating engine (glicko.py)
-const Q = Math.LN10 / 400;
+// Win probability of the rating model (TrueSkill): skill gap over both uncertainties and performance noise
+function normalCdf(z) { // Abramowitz & Stegun 7.1.26, error < 1.5e-7
+  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+  const tail = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x) / 2;
+  return z >= 0 ? 1 - tail : tail;
+}
 function winProb(muA, rdA, muB, rdB) {
-  const rd = Math.hypot(rdA, rdB);
-  const g = 1 / Math.sqrt(1 + 3 * Q * Q * rd * rd / (Math.PI * Math.PI));
-  return 1 / (1 + 10 ** (-g * (muA - muB) / 400));
+  const beta = meta.points_per_beta;
+  return normalCdf((muA - muB) / Math.sqrt(2 * beta * beta + rdA * rdA + rdB * rdB));
 }
 
 /* ---------- routing ---------- */
@@ -130,7 +133,7 @@ function axisFor(rows) {
 function barHTML(r, ax) {
   const a = ax.x(r.mu - 2 * r.rd), b = ax.x(r.mu + 2 * r.rd);
   return `<span class="track" title="μ ${r.mu} ± ${r.rd} · aralık ${r.mu - 2 * r.rd}–${r.mu + 2 * r.rd} · sıralama puanı ${r.score}">` +
-    `<i class="iv" style="left:${a}%;width:${b - a}%"></i><i class="sc" style="left:${ax.x(r.score)}%"></i>` +
+    `<i class="iv" style="left:${a}%;width:${b - a}%"></i>` +
     `<i class="mu" style="left:${ax.x(r.mu)}%"></i></span>`;
 }
 
@@ -210,13 +213,13 @@ async function renderList() {
     const orgs = state.scope === "global" && r.orgs.length && k > 0 ? `<span class="tag">${r.orgs.map((o) => esc(meta.orgs[o].name)).join(" · ")}</span>` : "";
     const main = isP4P ? `%${(r.p4p * 100).toFixed(1).replace(".", ",")}` : r.score;
     const second = isP4P ? r.score : `${r.mu} ± ${r.rd}`;
-    const tieLabel = ties[k] === "s" ? `<span class="tie-label">[ başa baş ]</span>` : "";
+    const tieLabel = ties[k] === "s" ? `<span class="tie-label">başa baş</span>` : "";
     li.innerHTML = `<a class="row-in" href="#f/${r.id}" data-id="${r.id}">
       <span class="c-rank"><b>${pad(r.rank)}</b>${deltaHTML(r, prevRanks)}</span>
       <span class="c-name">${flag(r.nat)}<span class="nm" lang="en">${esc(r.name)}${future}</span>${div}${idle}${orgs}</span>
       <span class="c-bar">${barHTML(r, ax)}</span><span class="c-tie">${tieLabel}</span>
       <span class="c-score">${main}</span>
-      <span class="c-meta"><span class="c-murd">${second}</span><span class="c-rec" title="${esc(r.record)}">${shortRecord(r.record)}</span><span class="c-last">${monthShort(r.last)}</span></span>
+      <span class="c-meta"><span class="c-murd${isP4P ? "" : " wide"}">${second}</span><span class="c-rec" title="${esc(r.record)}">${shortRecord(r.record)}</span><span class="c-last">${monthShort(r.last)}</span>${ties[k] === "m" || ties[k] === "e" ? `<span class="c-near">üsttekiyle başa baş</span>` : ""}</span>
     </a>`;
     return li;
   }));
@@ -412,7 +415,7 @@ async function renderProfile(id) {
       <section>
         <h2 class="sec-h"><span class="br">[</span> puan geçmişi <span class="br">]</span></h2>
         <div class="chart-wrap" id="p-chart"></div>
-        <p class="legend note"><span><i class="lg-bar"></i> μ</span><span><i class="lg-bar" style="height:8px;opacity:.35"></i> μ ± 2·RD</span><span><i class="lg-dot"></i> maç</span></p>
+        <p class="legend note"><span><i class="lg-bar p-chart-bar"></i> μ</span><span><i class="lg-bar p-chart-bar" style="height:8px;opacity:.35"></i> μ ± 2·RD</span><span><i class="lg-dot"></i> maç</span></p>
       </section>
       <section>
         <h2 class="sec-h"><span class="br">[</span> maç geçmişi <span class="br">]</span></h2>

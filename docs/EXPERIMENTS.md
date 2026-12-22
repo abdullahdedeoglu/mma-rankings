@@ -442,7 +442,8 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   s_ud her yılda 1,0 (doğal sınır) seçildi. Ek 3 ayar (s_ud ∈ {0,8; 0,9; 1} × s_sm = 1,0); s_ud = s_sm = 1 ayarı sade M4'tür
   ve gerçek veride M4base ile aynı çıkması bir doğrulama olarak kontrol edilecek. Karar genişletilmiş ızgarayla verilecek.
 - **H1a sonucu (genişletilmiş 12 ayarlı ızgara, 2026-12-15).** Ek 3 ayar PC'de ≈ 1 sa 47 dk. s_ud = s_sm = 1 ayarı gerçek veride
-  M4base ile aynı: 180.730 tahminin 180.728'i bit düzeyinde eşit, 2'sinde fark 1,8·10⁻¹⁵ (Windows/macOS kayan nokta).
+  M4base ile aynı: 361.460 tahminin 361.458'i bit düzeyinde eşit, 2'sinde fark en çok 2,2·10⁻¹⁶ (Windows/macOS kayan nokta).
+  (22 Aralık'ta düzeltildi: ilk kontrol 32 bitlik dosyayı 64 bit okumuş ve 180.730 yazmıştı; sonuç aynı.)
   Seçim artık sınırda değil. Kendi formülüyle seçilen ayarlar: s_ud her yılda 1,0; s_sm 15 yılda 0,85, 2 yılda 0,7, 1 yılda 1,0.
   Tam dizi seçimi (iki sürümde de): **s_ud = 1,0, s_sm = 0,7.**
 
@@ -467,3 +468,41 @@ H1a'nın M4 üzerinde önceden kayıtlı biçimde sınanması.
   (k = 10: 17 yıl, k = 3: 1 yıl); λ'lı seçimde de 18'de 18. Tam dizi seçimi ise hâlâ k = 10, ofset = 0,5. → **ikinci genişletme: ofset = 1,0 β**
   (k ∈ {3, 10, 30}, 3 ayar). k = 3 alt sınırda kaldı: bir sonraki değer (−4) geçersiz, genişletilmez, "sınırda kaldı" olarak raporlanır.
   Bu satır yazılırken rapor (güven aralığı) çalıştırılmadı.
+- **H2 sonucu (genişletilmiş 15 ayarlı ızgara, 2026-12-22).** Ofset 1,0 hiçbir test yılında seçilmedi; ofset artık sınırda değil.
+  İç içe seçim: ofset 0,75 her yılda; k = 10 (kendi formülüyle 17 yıl, λ'lı 16 yıl), k = 3 (2008; λ'lıda 2009 da; alt sınırda kaldı).
+  Tam dizi seçimi (iki sürümde de): **k = 10, ofset = 0,5 β**. İç içe seçimden (0,75) farklı; log loss farkı ≈ 0,00006, yani veri ikisini ayırmıyor.
+
+  | | M4s | M4sH2 | Fark | %95 GA (etkinlik) | %95 GA (ay) | Brier farkı | Kalibrasyon eğimi |
+  |---|---|---|---|---|---|---|---|
+  | kendi formülüyle | 0,57778 | 0,57371 | −0,00407 | [−0,00449; −0,00362] | [−0,00458; −0,00357] | −0,00170 | 0,948 → 0,949 |
+  | λ ile | 0,57752 | 0,57348 | −0,00403 | [−0,00443; −0,00363] | [−0,00451; −0,00356] | −0,00168 | 1,041 → 1,036 |
+
+  **Karar: H2 kabul** (§5'in üç koşulu da sağlanıyor; aralığın tamamı 0,001 eşiğinin ötesinde). İsabet 0,6878 → 0,6914 (betimleyici).
+  Bu satır, paralel `M4H2` çalıştırması açılmadan yazıldı.
+- **Paralel çalıştırma (bilgi amaçlı, karar için değil):** H1a'sız H2 (`M4H2`, 9 ayar, genişletilmedi; ofset 0,5 sınırda):
+  0,57495; M4H2 − M4base = −0,00410 [−0,00460; −0,00357]. H2'nin katkısı H1a olsa da olmasa da aynı; iki ek büyük ölçüde bağımsız.
+
+### E3.5 · Sitedeki model ile M4 + H1a + H2 (keşif, ön kayıtlı değil)
+
+- **Kod:** `scripts/explore_site_vs_m4sh2.py`; E3.3 ile aynı maçlar (n = 114.911) ve aynı site modeli.
+- **Sonuç:** site 0,57916, M4sH2 (iç içe, kendi formülüyle) 0,57371; fark **−0,00545**, %95 GA etkinlik [−0,00643; −0,00451],
+  ay [−0,00637; −0,00443]; Brier −0,00199; isabet 0,6875 → 0,6914. Raporlanan bütün deneyim bantlarında ve dönemlerde M4sH2 daha iyi
+  (en az 1–2 maç: −0,00124; en çok 10+ maç: −0,00756). E3.3'te sade M4 ile site berabereydi.
+- **Sınırlılıklar:** site modelinin kalibrasyon eğimi 1,17, yani olasılıkları fazla çekingen; tek parametrelik bir ölçek farkın bir kısmını
+  kapatabilir (denenmedi). Site parametreleri bu verinin bir kısmı görülerek elle seçildi. Tahmin başarısı listenin daha iyi olduğunu tek
+  başına göstermez; sıralama katmanı (§8) ayrıca değerlendirilmeli. Asıl doğrulama ileriye dönük testtir (§4.3).
+
+### E3.6 · Yeni modelin listeleri ile sitedeki listeler (keşif)
+
+- **Veri:** `db-2026-12-21-2031` (20 Aralık 2026'ya kadar). Ayar: H2 tam dizi seçimi (s_ud 1, s_sm 0,7, k 10, ofset 0,5). Uygunluk, sıklet ve
+  inaktivite cezası sitedekiyle aynı; ölçek E3.3 sonrası karşılaştırmadaki gibi (β birimi → 400'lük lojistik ölçek).
+- **Kısayol:** `scripts/preview_ratings.py`; her gün yerine 30 günde bir yumuşatma, sonunda 40 tur. 90 günde bir yapılan çalıştırmayla sekiz sıklet
+  listesi birebir aynı, P4P'de yalnızca 13–14. sıra yer değiştiriyor; en büyük puan farkı 8,6. Günlük hesapla ayrıca karşılaştırılmadı.
+- **Sonuç:** 135 liste yerinin 113'ü ortak; sekiz sıkletin altısında 1 numara aynı (HW: Pereira → Gane, FLW: Van → Horiguchi).
+
+### E3.7 · Yeni modelin siteye uyarlanması (dal: `yeni-model`)
+
+- **Kod:** `src/mmarank/site_model.py`. Geçmiş her takvim ayında bir kez, o ayın listesinden hemen önce yumuşatılır (sınamada her gün yapılmıştı).
+- **Kontrol:** `scripts/check_site_model.py`, birincil popülasyon, k = 10, ofset = 0,5: aylık 0,57367, günlük 0,57365;
+  fark +0,00002, %95 GA [−0,00006; +0,00010]. Tahmin başarısı aynı.
+- **Süre:** bütün site ≈ 4,5 dk (Mac'te; başka bir hesapla aynı anda).

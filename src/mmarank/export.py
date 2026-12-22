@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import shutil
 import statistics
-from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import ALGO_NAME, DIVISION_NAMES, MEN_DIVISIONS, MODEL, ORGS, RULES, SITE_SRC, params_hash
+from .config import (ALGO_NAME, DIVISION_NAMES, MEN_DIVISIONS, ORGS, RULES, SITE_SRC, TTT_MODEL, params_hash,
+                     site_params)
 from .data import Dataset
 from .engine import RunResult
 
@@ -122,7 +122,8 @@ def write_site(ds: Dataset, res: RunResult, release: str, backtest_report: dict,
         "data_through": res.last_date,
         "algorithm": ALGO_NAME,
         "params_hash": params_hash(),
-        "params": {"model": asdict(MODEL), "rules": asdict(RULES)},
+        "params": site_params(),
+        "points_per_beta": TTT_MODEL.points_per_beta,
         "months": months,
         "divisions": {"P4P": "P4P", **{d: DIVISION_NAMES[d] for d in MEN_DIVISIONS}},
         "p4p": {"reference_rank": P4P_REF_RANK, "min_division_depth": P4P_MIN_DEPTH,
